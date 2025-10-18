@@ -331,7 +331,12 @@ Just send me a message to get started!`;
   
   const pinnedMessage = await getPinnedMessage();
   if (pinnedMessage && pinnedMessage.message) {
-    await ctx.reply(`📌 Message épinglé :\n\n${pinnedMessage.message}`);
+    const sentMessage = await ctx.reply(pinnedMessage.message);
+    try {
+      await ctx.telegram.pinChatMessage(ctx.chat.id, sentMessage.message_id, { disable_notification: false });
+    } catch (error) {
+      console.error('Error pinning message:', error.message);
+    }
   }
 });
 
@@ -566,10 +571,14 @@ async function sendPinnedMessageToAll(message) {
     
     for (const user of users) {
       try {
-        await bot.telegram.sendMessage(
-          user.userId,
-          `📌 Message épinglé :\n\n${message}`
-        );
+        const sentMessage = await bot.telegram.sendMessage(user.userId, message);
+        
+        try {
+          await bot.telegram.pinChatMessage(user.userId, sentMessage.message_id, { disable_notification: false });
+        } catch (pinError) {
+          console.error(`Failed to pin message for user ${user.userId}:`, pinError.message);
+        }
+        
         successCount++;
         await new Promise(resolve => setTimeout(resolve, 50));
       } catch (error) {
