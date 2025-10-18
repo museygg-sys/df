@@ -16,7 +16,9 @@ const {
   deleteMediaConfig,
   savePinnedMessage,
   getPinnedMessage,
-  getPaymentStats
+  getPaymentStats,
+  getBotConfig,
+  updateBotConfig
 } = require('./db');
 
 const ALLOWED_CATEGORIES = ['free', 'pay'];
@@ -458,6 +460,42 @@ app.get('/api/payment-stats', requireAuth, async (req, res) => {
   } catch (error) {
     console.error('Error fetching payment stats:', error);
     res.status(500).json({ error: 'Failed to fetch payment stats' });
+  }
+});
+
+app.get('/config', requireAuth, async (req, res) => {
+  try {
+    const config = await getBotConfig();
+    res.render('config', { config });
+  } catch (error) {
+    console.error('Error loading config page:', error);
+    res.status(500).send('Error loading config page');
+  }
+});
+
+app.post('/api/bot-config', requireAuth, async (req, res) => {
+  try {
+    const { responseDelay, phases } = req.body;
+    
+    if (!responseDelay || !phases || !Array.isArray(phases)) {
+      return res.status(400).json({ error: 'Invalid configuration data' });
+    }
+    
+    await updateBotConfig({ responseDelay, phases });
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error updating bot config:', error);
+    res.status(500).json({ error: 'Failed to update configuration' });
+  }
+});
+
+app.get('/api/bot-config', requireAuth, async (req, res) => {
+  try {
+    const config = await getBotConfig();
+    res.json(config);
+  } catch (error) {
+    console.error('Error fetching bot config:', error);
+    res.status(500).json({ error: 'Failed to fetch configuration' });
   }
 });
 

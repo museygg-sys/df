@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Configuration Bot - Telegram Bot</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .phase-item {
+      background: #f8f9fa;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 15px;
+      margin-bottom: 15px;
+    }
+    .phase-item input, .phase-item textarea {
+      width: 100%;
+      margin: 8px 0;
+    }
+    .phase-item button {
+      background: #dc3545;
+      color: white;
+      border: none;
+      padding: 5px 15px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .add-phase-btn {
+      background: #28a745;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <%- include('partials/header') %>
+    <%- include('partials/nav') %>
+
+    <div class="section">
+      <h2>⚙️ Configuration du Bot</h2>
+      <p class="subtitle">Gérez le comportement et le timing du bot</p>
+
+      <form id="config-form">
+        <h3>⏱️ Délai de Réponse</h3>
+        <p style="color: #666; font-size: 14px;">Ajoute un délai réaliste avant que le bot réponde (en secondes)</p>
+        
+        <div class="form-group">
+          <label for="delayMin">Délai minimum (secondes)</label>
+          <input type="number" id="delayMin" name="delayMin" min="0" max="60" value="<%= config.responseDelay.min %>" required>
+        </div>
+
+        <div class="form-group">
+          <label for="delayMax">Délai maximum (secondes)</label>
+          <input type="number" id="delayMax" name="delayMax" min="0" max="60" value="<%= config.responseDelay.max %>" required>
+        </div>
+
+        <hr style="margin: 30px 0;">
+
+        <h3>📊 Phases de Conversation</h3>
+        <p style="color: #666; font-size: 14px;">Définissez les phases de conversation pour guider l'IA selon le nombre de messages de l'utilisateur</p>
+
+        <div id="phases-container">
+          <% config.phases.forEach((phase, index) => { %>
+            <div class="phase-item" data-index="<%= index %>">
+              <h4>Phase <%= index + 1 %></h4>
+              <label>Nom de la phase</label>
+              <input type="text" class="phase-name" value="<%= phase.name %>" required>
+              
+              <label>Description / Instructions pour l'IA</label>
+              <textarea class="phase-description" rows="3" required><%= phase.description %></textarea>
+              
+              <label>Nombre de messages utilisateur maximum</label>
+              <input type="number" class="phase-count" min="1" max="9999" value="<%= phase.messageCount %>" required>
+              
+              <button type="button" onclick="removePhase(<%= index %>)">🗑️ Supprimer cette phase</button>
+            </div>
+          <% }) %>
+        </div>
+
+        <button type="button" class="add-phase-btn" onclick="addPhase()">➕ Ajouter une phase</button>
+
+        <div style="margin-top: 30px;">
+          <button type="submit" class="btn-primary">💾 Enregistrer la configuration</button>
+        </div>
+      </form>
+
+      <div id="config-status"></div>
+    </div>
+  </div>
+
+  <script>
+    let phaseIndex = <%= config.phases.length %>;
+
+    function addPhase() {
+      const container = document.getElementById('phases-container');
+      const newPhase = document.createElement('div');
+      newPhase.className = 'phase-item';
+      newPhase.setAttribute('data-index', phaseIndex);
+      newPhase.innerHTML = `
+        <h4>Phase ${phaseIndex + 1}</h4>
+        <label>Nom de la phase</label>
+        <input type="text" class="phase-name" value="phase_${phaseIndex + 1}" required>
+        
+        <label>Description / Instructions pour l'IA</label>
+        <textarea class="phase-description" rows="3" required>Instructions pour cette phase</textarea>
+        
+        <label>Nombre de messages utilisateur maximum</label>
+        <input type="number" class="phase-count" min="1" max="9999" value="10" required>
+        
+        <button type="button" onclick="removePhase(${phaseIndex})">🗑️ Supprimer cette phase</button>
+      `;
+      container.appendChild(newPhase);
+      phaseIndex++;
+    }
+
+    function removePhase(index) {
+      const phase = document.querySelector(`.phase-item[data-index="${index}"]`);
+      if (phase) {
+        phase.remove();
+      }
+    }
+
+    document.getElementById('config-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      
+      const delayMin = parseInt(document.getElementById('delayMin').value);
+      const delayMax = parseInt(document.getElementById('delayMax').value);
+      
+      if (delayMin > delayMax) {
+        alert('Le délai minimum doit être inférieur ou égal au délai maximum');
+        return;
+      }
+      
+      const phases = [];
+      document.querySelectorAll('.phase-item').forEach(item => {
+        phases.push({
+          name: item.querySelector('.phase-name').value,
+          description: item.querySelector('.phase-description').value,
+          messageCount: parseInt(item.querySelector('.phase-count').value)
+        });
+      });
+      
+      if (phases.length === 0) {
+        alert('Vous devez avoir au moins une phase');
+        return;
+      }
+      
+      const config = {
+        responseDelay: { min: delayMin, max: delayMax },
+        phases: phases
+      };
+      
+      const statusDiv = document.getElementById('config-status');
+      statusDiv.innerHTML = '<p class="loading">Enregistrement...</p>';
+      
+      try {
+        const response = await fetch('/api/bot-config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(config)
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+          statusDiv.innerHTML = '<p class="success">✅ Configuration enregistrée avec succès!</p>';
+          setTimeout(() => {
+            statusDiv.innerHTML = '';
+          }, 3000);
+        } else {
+          statusDiv.innerHTML = '<p class="error">❌ Erreur lors de l\'enregistrement</p>';
+        }
+      } catch (error) {
+        statusDiv.innerHTML = '<p class="error">❌ Erreur lors de l\'enregistrement</p>';
+      }
+    });
+  </script>
+</body>
+</html>
