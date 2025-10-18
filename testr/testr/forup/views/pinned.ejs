@@ -20,7 +20,12 @@
           <strong>Message actuel:</strong>
           <p><%= pinnedMessage.message %></p>
           <small>Créé le: <%= new Date(pinnedMessage.createdAt).toLocaleString('fr-FR') %></small>
+          <br><br>
+          <button onclick="sendToAllUsers()" class="btn-primary" style="background-color: #28a745;">
+            📤 Envoyer à tous les utilisateurs
+          </button>
         </div>
+        <div id="send-status"></div>
       <% } else { %>
         <p class="no-data">Aucun message épinglé pour le moment</p>
       <% } %>
@@ -66,6 +71,33 @@
         statusDiv.innerHTML = '<p class="error">❌ Erreur lors de l\'enregistrement</p>';
       }
     });
+
+    async function sendToAllUsers() {
+      const sendStatusDiv = document.getElementById('send-status');
+      
+      if (!confirm('Voulez-vous vraiment envoyer ce message épinglé à tous les utilisateurs ?')) {
+        return;
+      }
+      
+      sendStatusDiv.innerHTML = '<p class="loading">📤 Envoi en cours à tous les utilisateurs...</p>';
+      
+      try {
+        const response = await fetch('/api/send-pinned-to-all', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+          sendStatusDiv.innerHTML = `<p class="success">✅ ${result.message}</p>`;
+        } else {
+          sendStatusDiv.innerHTML = `<p class="error">❌ ${result.error || 'Erreur lors de l\'envoi'}</p>`;
+        }
+      } catch (error) {
+        sendStatusDiv.innerHTML = '<p class="error">❌ Erreur lors de l\'envoi du message</p>';
+      }
+    }
   </script>
 </body>
 </html>

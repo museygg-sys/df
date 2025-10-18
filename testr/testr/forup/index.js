@@ -1,7 +1,7 @@
   require('dotenv').config();
 const { Telegraf } = require('telegraf');
 const Groq = require('groq-sdk');
-const { connectDB, saveMessage, getLastMessages, savePayment } = require('./db');
+const { connectDB, saveMessage, getLastMessages, savePayment, getPinnedMessage, getAllUsers } = require('./db');
 const fs = require('fs');
 const path = require('path');
 
@@ -328,6 +328,11 @@ I'm powered by Groq AI and I can:
 Just send me a message to get started!`;
   
   await ctx.reply(welcomeMessage);
+  
+  const pinnedMessage = await getPinnedMessage();
+  if (pinnedMessage && pinnedMessage.message) {
+    await ctx.reply(`📌 Message épinglé :\n\n${pinnedMessage.message}`);
+  }
 });
 
 bot.on('text', async (ctx) => {
@@ -553,4 +558,31 @@ if (require.main === module) {
   })();
 }
 
-module.exports = { startBot };
+async function sendPinnedMessageToAll(message) {
+  try {
+    const users = await getAllUsers();
+    let successCount = 0;
+    let errorCount = 0;
+    
+    for (const user of users) {
+      try {
+        await bot.telegram.sendMessage(
+          user.userId,
+          `📌 Message épinglé :\n\n${message}`
+        );
+        successCount++;
+        await new Promise(resolve => setTimeout(resolve, 50));
+      } catch (error) {
+        console.error(`Failed to send to user ${user.userId}:`, error.message);
+        errorCount++;
+      }
+    }
+    
+    return { successCount, errorCount, totalUsers: users.length };
+  } catch (error) {
+    console.error('Error sending pinned message to all users:', error);
+    throw error;
+  }
+}
+
+module.exports = { startBot, bot, sendPinnedMessageToAll };

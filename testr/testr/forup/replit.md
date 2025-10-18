@@ -100,3 +100,8 @@ This starts:
 - Configured workflow to run on port 5000
 - Verified all secrets are properly configured
 - Both bot and web panel running successfully
+- **NEW**: Pinned messages now automatically sent to users:
+  - Messages épinglés appear automatically when users do `/start`
+  - Added "Send to all users" button in admin panel (/pinned)
+  - New endpoint `/api/send-pinned-to-all` to broadcast pinned messages
+  - Function `sendPinnedMessageToAll()` to notify all existing users

@@ -410,6 +410,27 @@ app.post('/api/pinned-message', requireAuth, async (req, res) => {
   }
 });
 
+app.post('/api/send-pinned-to-all', requireAuth, async (req, res) => {
+  try {
+    const pinnedMessage = await getPinnedMessage();
+    if (!pinnedMessage || !pinnedMessage.message) {
+      return res.status(400).json({ error: 'Aucun message épinglé trouvé' });
+    }
+    
+    const { sendPinnedMessageToAll } = require('./index');
+    const result = await sendPinnedMessageToAll(pinnedMessage.message);
+    
+    res.json({ 
+      success: true, 
+      ...result,
+      message: `Message envoyé à ${result.successCount}/${result.totalUsers} utilisateurs`
+    });
+  } catch (error) {
+    console.error('Error sending pinned message to all:', error);
+    res.status(500).json({ error: 'Erreur lors de l\'envoi du message' });
+  }
+});
+
 app.get('/api/pinned-message', requireAuth, async (req, res) => {
   try {
     const pinnedMessage = await getPinnedMessage();
