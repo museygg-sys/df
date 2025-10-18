@@ -481,6 +481,31 @@ app.post('/api/bot-config', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Invalid configuration data' });
     }
     
+    if (typeof responseDelay.min !== 'number' || typeof responseDelay.max !== 'number') {
+      return res.status(400).json({ error: 'Response delay must contain numeric min and max values' });
+    }
+    
+    if (responseDelay.min < 0 || responseDelay.max < 0) {
+      return res.status(400).json({ error: 'Response delay values must be non-negative' });
+    }
+    
+    if (responseDelay.min > responseDelay.max) {
+      return res.status(400).json({ error: 'Minimum delay must be less than or equal to maximum delay' });
+    }
+    
+    if (phases.length === 0) {
+      return res.status(400).json({ error: 'At least one phase is required' });
+    }
+    
+    for (const phase of phases) {
+      if (!phase.name || !phase.description || typeof phase.messageCount !== 'number') {
+        return res.status(400).json({ error: 'Each phase must have name, description, and messageCount' });
+      }
+      if (phase.messageCount < 1) {
+        return res.status(400).json({ error: 'Phase message count must be at least 1' });
+      }
+    }
+    
     await updateBotConfig({ responseDelay, phases });
     res.json({ success: true });
   } catch (error) {

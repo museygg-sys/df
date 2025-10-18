@@ -359,19 +359,21 @@ bot.on('text', async (ctx) => {
   try {
     await saveMessage(userId, userMessage, 'user');
     
-    const botConfig = await getBotConfig();
-    const delay = botConfig.responseDelay || { min: 2, max: 5 };
-    const randomDelay = (Math.random() * (delay.max - delay.min) + delay.min) * 1000;
-    
     await ctx.sendChatAction('typing');
-    
-    await new Promise(resolve => setTimeout(resolve, randomDelay));
     
     const aiResponse = await getAIResponse(userId, userMessage);
     console.log('Raw AI response:', aiResponse);
     
     const validated = await validateAndProcessResponse(aiResponse);
     console.log('Validated response:', JSON.stringify(validated, null, 2));
+    
+    const botConfig = await getBotConfig();
+    const delay = botConfig.responseDelay || { min: 2, max: 5 };
+    const safeMin = Math.max(0, Math.min(delay.min, delay.max));
+    const safeMax = Math.max(safeMin, delay.max);
+    const randomDelay = (Math.random() * (safeMax - safeMin) + safeMin) * 1000;
+    
+    await new Promise(resolve => setTimeout(resolve, randomDelay));
     
     if (validated.type === 'text_only') {
       await ctx.reply(validated.text);

@@ -106,3 +106,12 @@ This starts:
   - Added "Send to all users" button in admin panel (/pinned)
   - New endpoint `/api/send-pinned-to-all` to broadcast and pin messages
   - Uses Telegram `pinChatMessage` API to pin messages in user chats
+- **NEW**: Advanced bot configuration system:
+  - Added `/config` page in admin panel for bot behavior settings
+  - **Response Delay**: Configurable min/max delay (seconds) before bot responds for realistic timing
+  - **Conversation Phases**: Define multiple phases based on user message count
+  - Each phase has: name, description/instructions, and max message count
+  - AI automatically adapts behavior based on current phase
+  - Phase context injected into AI prompt to prevent skipping conversation steps
+  - Default phases: introduction (0-5 msgs), engagement (6-10 msgs), premium (11+ msgs)
+  - All settings stored in MongoDB `bot_config` collection
