@@ -6,6 +6,7 @@ let messagesCollection;
 let mediaConfigCollection;
 let pinnedMessagesCollection;
 let paymentsCollection;
+let botConfigCollection;
 
 async function connectDB() {
   try {
@@ -18,10 +19,24 @@ async function connectDB() {
     mediaConfigCollection = db.collection('media_config');
     pinnedMessagesCollection = db.collection('pinned_messages');
     paymentsCollection = db.collection('payments');
+    botConfigCollection = db.collection('bot_config');
     
     await messagesCollection.createIndex({ user_id: 1, timestamp: -1 });
     await mediaConfigCollection.createIndex({ filename: 1 });
     await paymentsCollection.createIndex({ user_id: 1, timestamp: -1 });
+    
+    const existingConfig = await botConfigCollection.findOne({ _id: 'main' });
+    if (!existingConfig) {
+      await botConfigCollection.insertOne({
+        _id: 'main',
+        responseDelay: { min: 2, max: 5 },
+        phases: [
+          { name: 'introduction', description: 'Faire connaissance, poser des questions simples', messageCount: 5 },
+          { name: 'engagement', description: 'Créer de l\'intérêt, partager un peu de contenu gratuit', messageCount: 10 },
+          { name: 'premium', description: 'Proposer du contenu premium si l\'utilisateur est intéressé', messageCount: 999 }
+        ]
+      });
+    }
     
     return db;
   } catch (error) {
@@ -293,6 +308,61 @@ async function closeDB() {
   }
 }
 
+async function getBotConfig() {
+  try {
+    return await botConfigCollection.findOne({ _id: 'main' });
+  } catch (error) {
+    console.error('Error fetching bot config:', error);
+    return {
+      responseDelay: { min: 2, max: 5 },
+      phases: [
+        { name: 'introduction', description: 'Faire connaissance, poser des questions simples', messageCount: 5 },
+        { name: 'engagement', description: 'Créer de l\'intérêt, partager un peu de contenu gratuit', messageCount: 10 },
+        { name: 'premium', description: 'Proposer du contenu premium si l\'utilisateur est intéressé', messageCount: 999 }
+      ]
+    };
+  }
+}
+
+async function updateBotConfig(config) {
+  try {
+    await botConfigCollection.updateOne(
+      { _id: 'main' },
+      { $set: config },
+      { upsert: true }
+    );
+    return true;
+  } catch (error) {
+    console.error('Error updating bot config:', error);
+    throw error;
+  }
+}
+
+async function getUserPhase(userId) {
+  try {
+    const messageCount = await messagesCollection.countDocuments({ 
+      user_id: userId,
+      from: 'user'
+    });
+    
+    const config = await getBotConfig();
+    const phases = config.phases || [];
+    
+    let currentPhase = phases[phases.length - 1];
+    for (const phase of phases) {
+      if (messageCount <= phase.messageCount) {
+        currentPhase = phase;
+        break;
+      }
+    }
+    
+    return { phase: currentPhase, messageCount };
+  } catch (error) {
+    console.error('Error getting user phase:', error);
+    return { phase: { name: 'introduction', description: 'Faire connaissance' }, messageCount: 0 };
+  }
+}
+
 module.exports = {
   connectDB,
   saveMessage,
@@ -310,5 +380,8 @@ module.exports = {
   getPinnedMessage,
   savePayment,
   getPaymentStats,
+  getBotConfig,
+  updateBotConfig,
+  getUserPhase,
   closeDB
 };
