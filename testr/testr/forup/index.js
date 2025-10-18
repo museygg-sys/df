@@ -1,7 +1,7 @@
   require('dotenv').config();
 const { Telegraf } = require('telegraf');
 const Groq = require('groq-sdk');
-const { connectDB, saveMessage, getLastMessages, savePayment, getPinnedMessage, getAllUsers } = require('./db');
+const { connectDB, saveMessage, getLastMessages, savePayment, getPinnedMessage, getAllUsers, getBotConfig, getUserPhase } = require('./db');
 const fs = require('fs');
 const path = require('path');
 
@@ -47,11 +47,21 @@ les photo pro ou exclusives sont dans le dossier pay
 async function getAIResponse(userId, userMessage) {
   try {
     const conversationHistory = await getLastMessages(userId, 20);
+    const userPhaseInfo = await getUserPhase(userId);
+    
+    const phaseContext = `
+
+📊 PHASE ACTUELLE DE CONVERSATION:
+- Phase: ${userPhaseInfo.phase.name}
+- Nombre de messages de l'utilisateur: ${userPhaseInfo.messageCount}
+- Instructions pour cette phase: ${userPhaseInfo.phase.description}
+
+IMPORTANT: Adapte ton comportement selon cette phase. Ne saute pas les étapes.`;
     
     const messages = [
       {
         role: 'system',
-        content: SYSTEM_INSTRUCTIONS
+        content: SYSTEM_INSTRUCTIONS + phaseContext
       }
     ];
     
@@ -349,7 +359,13 @@ bot.on('text', async (ctx) => {
   try {
     await saveMessage(userId, userMessage, 'user');
     
+    const botConfig = await getBotConfig();
+    const delay = botConfig.responseDelay || { min: 2, max: 5 };
+    const randomDelay = (Math.random() * (delay.max - delay.min) + delay.min) * 1000;
+    
     await ctx.sendChatAction('typing');
+    
+    await new Promise(resolve => setTimeout(resolve, randomDelay));
     
     const aiResponse = await getAIResponse(userId, userMessage);
     console.log('Raw AI response:', aiResponse);
