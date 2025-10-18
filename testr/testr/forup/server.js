@@ -1,0 +1,447 @@
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
+const session = require('express-session');
+const bcrypt = require('bcryptjs');
+const multer = require('multer');
+const fs = require('fs');
+const { 
+  getStats, 
+  getAllUsers, 
+  getUserConversation,
+  deleteUserMessages,
+  deleteAllData,
+  saveMediaConfig,
+  getAllMediaConfigs,
+  deleteMediaConfig,
+  savePinnedMessage,
+  getPinnedMessage,
+  getPaymentStats
+} = require('./db');
+
+const ALLOWED_CATEGORIES = ['free', 'pay'];
+
+const storage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    const category = req.body.category || 'free';
+    
+    if (!ALLOWED_CATEGORIES.includes(category)) {
+      return cb(new Error('Invalid category'));
+    }
+    
+    const uploadPath = path.join(__dirname, 'media', category);
+    const resolvedUploadPath = path.resolve(uploadPath);
+    const resolvedMediaDir = path.resolve(__dirname, 'media');
+    
+    if (!resolvedUploadPath.startsWith(resolvedMediaDir)) {
+      return cb(new Error('Invalid upload path'));
+    }
+    
+    if (!fs.existsSync(uploadPath)) {
+      fs.mkdirSync(uploadPath, { recursive: true });
+    }
+    cb(null, uploadPath);
+  },
+  filename: function (req, file, cb) {
+    const sanitizedFilename = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
+    cb(null, Date.now() + '-' + sanitizedFilename);
+  }
+});
+
+const upload = multer({ 
+  storage: storage,
+  limits: { fileSize: 10 * 1024 * 1024 }
+});
+
+const tempStorage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    const tempPath = path.join(__dirname, 'temp_uploads');
+    if (!fs.existsSync(tempPath)) {
+      fs.mkdirSync(tempPath, { recursive: true });
+    }
+    cb(null, tempPath);
+  },
+  filename: function (req, file, cb) {
+    const sanitizedFilename = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
+    cb(null, Date.now() + '-' + sanitizedFilename);
+  }
+});
+
+const tempUpload = multer({ 
+  storage: tempStorage,
+  limits: { fileSize: 50 * 1024 * 1024 }
+});
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+
+if (!process.env.ADMIN_PASSWORD) {
+  console.error('❌ ADMIN_PASSWORD environment variable is required');
+  process.exit(1);
+}
+
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
+app.use(express.static(path.join(__dirname, 'public')));
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(session({
+  secret: process.env.SESSION_SECRET || 'telegram-bot-secret-key-change-in-production',
+  resave: false,
+  saveUninitialized: false,
+  cookie: { 
+    secure: process.env.NODE_ENV === 'production',
+    httpOnly: true,
+    sameSite: 'lax',
+    maxAge: 24 * 60 * 60 * 1000
+  }
+}));
+
+function requireAuth(req, res, next) {
+  if (req.session && req.session.authenticated) {
+    return next();
+  }
+  res.redirect('/login');
+}
+
+app.get('/login', (req, res) => {
+  if (req.session && req.session.authenticated) {
+    return res.redirect('/');
+  }
+  res.render('login', { error: null });
+});
+
+app.post('/login', async (req, res) => {
+  const { password } = req.body;
+  
+  if (password === ADMIN_PASSWORD) {
+    req.session.regenerate((err) => {
+      if (err) {
+        console.error('Session regeneration error:', err);
+        return res.render('login', { error: 'Erreur de connexion' });
+      }
+      req.session.authenticated = true;
+      res.redirect('/');
+    });
+  } else {
+    res.render('login', { error: 'Mot de passe incorrect' });
+  }
+});
+
+app.get('/logout', (req, res) => {
+  req.session.destroy();
+  res.redirect('/login');
+});
+
+app.get('/', requireAuth, async (req, res) => {
+  try {
+    const stats = await getStats();
+    const pinnedMessage = await getPinnedMessage();
+    res.render('dashboard', { stats, pinnedMessage });
+  } catch (error) {
+    console.error('Error loading dashboard:', error);
+    res.status(500).send('Error loading dashboard');
+  }
+});
+
+app.get('/api/stats', requireAuth, async (req, res) => {
+  try {
+    const stats = await getStats();
+    res.json(stats);
+  } catch (error) {
+    console.error('Error fetching stats:', error);
+    res.status(500).json({ error: 'Failed to fetch stats' });
+  }
+});
+
+app.get('/api/users', requireAuth, async (req, res) => {
+  try {
+    const users = await getAllUsers();
+    res.json(users);
+  } catch (error) {
+    console.error('Error fetching users:', error);
+    res.status(500).json({ error: 'Failed to fetch users' });
+  }
+});
+
+app.get('/api/conversation/:userId', requireAuth, async (req, res) => {
+  try {
+    const userId = req.params.userId;
+    const limit = parseInt(req.query.limit) || 50;
+    const conversation = await getUserConversation(userId, limit);
+    res.json(conversation);
+  } catch (error) {
+    console.error('Error fetching conversation:', error);
+    res.status(500).json({ error: 'Failed to fetch conversation' });
+  }
+});
+
+app.get('/media/preview/:category/:filename', requireAuth, async (req, res) => {
+  try {
+    const { category, filename } = req.params;
+    
+    if (!ALLOWED_CATEGORIES.includes(category)) {
+      return res.status(400).send('Invalid category');
+    }
+    
+    if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+      return res.status(400).send('Invalid filename');
+    }
+    
+    const filePath = path.join(__dirname, 'media', category, filename);
+    const resolvedPath = path.resolve(filePath);
+    const resolvedMediaDir = path.resolve(__dirname, 'media', category);
+    
+    if (!resolvedPath.startsWith(resolvedMediaDir)) {
+      return res.status(403).send('Access denied');
+    }
+    
+    if (fs.existsSync(filePath)) {
+      res.sendFile(filePath);
+    } else {
+      res.status(404).send('File not found');
+    }
+  } catch (error) {
+    console.error('Error serving media:', error);
+    res.status(500).send('Error');
+  }
+});
+
+app.get('/media', requireAuth, async (req, res) => {
+  try {
+    const mediaConfigs = await getAllMediaConfigs();
+    const freeFiles = fs.existsSync(path.join(__dirname, 'media/free')) 
+      ? fs.readdirSync(path.join(__dirname, 'media/free')) : [];
+    const payFiles = fs.existsSync(path.join(__dirname, 'media/pay')) 
+      ? fs.readdirSync(path.join(__dirname, 'media/pay')) : [];
+    
+    res.render('media', { freeFiles, payFiles, mediaConfigs });
+  } catch (error) {
+    console.error('Error loading media page:', error);
+    res.status(500).send('Error loading media page');
+  }
+});
+
+app.post('/api/upload-media', requireAuth, upload.single('file'), async (req, res) => {
+  try {
+    const category = req.body.category || 'free';
+    const price = req.body.price ? parseInt(req.body.price) : null;
+    
+    if (!ALLOWED_CATEGORIES.includes(category)) {
+      return res.status(400).json({ error: 'Invalid category' });
+    }
+    
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded' });
+    }
+    
+    await saveMediaConfig(req.file.filename, category, price);
+    res.json({ success: true, filename: req.file.filename, category, price });
+  } catch (error) {
+    console.error('Error uploading media:', error);
+    res.status(500).json({ error: 'Failed to upload media' });
+  }
+});
+
+app.delete('/api/media/:category/:filename', requireAuth, async (req, res) => {
+  try {
+    const { category, filename } = req.params;
+    
+    if (!ALLOWED_CATEGORIES.includes(category)) {
+      return res.status(400).json({ error: 'Invalid category' });
+    }
+    
+    if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+      return res.status(400).json({ error: 'Invalid filename' });
+    }
+    
+    const filePath = path.join(__dirname, 'media', category, filename);
+    const resolvedPath = path.resolve(filePath);
+    const resolvedMediaDir = path.resolve(__dirname, 'media', category);
+    
+    if (!resolvedPath.startsWith(resolvedMediaDir)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+    
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+      await deleteMediaConfig(filename);
+      res.json({ success: true });
+    } else {
+      res.status(404).json({ error: 'File not found' });
+    }
+  } catch (error) {
+    console.error('Error deleting media:', error);
+    res.status(500).json({ error: 'Failed to delete media' });
+  }
+});
+
+app.delete('/api/conversation/:userId', requireAuth, async (req, res) => {
+  try {
+    const userId = req.params.userId;
+    const deletedCount = await deleteUserMessages(userId);
+    res.json({ success: true, deletedCount });
+  } catch (error) {
+    console.error('Error deleting conversation:', error);
+    res.status(500).json({ error: 'Failed to delete conversation' });
+  }
+});
+
+app.delete('/api/delete-all-data', requireAuth, async (req, res) => {
+  try {
+    const result = await deleteAllData();
+    res.json({ success: true, result });
+  } catch (error) {
+    console.error('Error deleting all data:', error);
+    res.status(500).json({ error: 'Failed to delete all data' });
+  }
+});
+
+app.get('/mass-dm', requireAuth, async (req, res) => {
+  try {
+    const users = await getAllUsers();
+    res.render('mass-dm', { users });
+  } catch (error) {
+    console.error('Error loading mass DM page:', error);
+    res.status(500).send('Error loading mass DM page');
+  }
+});
+
+app.post('/api/send-mass-dm', requireAuth, tempUpload.fields([
+  { name: 'mediaFile', maxCount: 1 },
+  { name: 'invoiceContentFile', maxCount: 1 }
+]), async (req, res) => {
+  try {
+    const { userIds, message, messageType, includeInvoice, invoiceTitle, invoiceDescription, invoicePrice, invoiceContentCaption } = req.body;
+    const parsedUserIds = JSON.parse(userIds);
+    
+    const { Telegraf } = require('telegraf');
+    const bot = new Telegraf(process.env.TELEGRAM_BOT_TOKEN);
+    
+    let successCount = 0;
+    let failCount = 0;
+    
+    const invoiceStoragePath = path.join(__dirname, 'invoice_content');
+    if (!fs.existsSync(invoiceStoragePath)) {
+      fs.mkdirSync(invoiceStoragePath, { recursive: true });
+    }
+    
+    let invoiceContentPath = null;
+    if (includeInvoice === 'true' && req.files && req.files.invoiceContentFile) {
+      const invoiceFile = req.files.invoiceContentFile[0];
+      const uniqueId = Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+      const extension = path.extname(invoiceFile.originalname);
+      const savedFileName = `${uniqueId}${extension}`;
+      invoiceContentPath = path.join(invoiceStoragePath, savedFileName);
+      fs.renameSync(invoiceFile.path, invoiceContentPath);
+    }
+    
+    for (const userId of parsedUserIds) {
+      try {
+        if (messageType === 'text') {
+          await bot.telegram.sendMessage(userId, message);
+        } else if (messageType === 'photo' && req.files && req.files.mediaFile) {
+          await bot.telegram.sendPhoto(userId, { source: req.files.mediaFile[0].path }, { caption: message || '' });
+        } else if (messageType === 'video' && req.files && req.files.mediaFile) {
+          await bot.telegram.sendVideo(userId, { source: req.files.mediaFile[0].path }, { caption: message || '' });
+        }
+        
+        if (includeInvoice === 'true' && invoiceContentPath) {
+          const priceStars = parseInt(invoicePrice) || 50;
+          const invoiceData = {
+            title: invoiceTitle || 'Contenu Premium',
+            description: invoiceDescription || 'Achetez ce contenu exclusif',
+            payload: JSON.stringify({ 
+              userId: userId,
+              massInvoice: true,
+              contentFile: path.basename(invoiceContentPath),
+              contentCaption: invoiceContentCaption || '🎉 Voici votre contenu premium!',
+              price: priceStars
+            }),
+            provider_token: '',
+            currency: 'XTR',
+            prices: [{ label: invoiceTitle || 'Contenu Premium', amount: priceStars }]
+          };
+          
+          await bot.telegram.sendInvoice(userId, invoiceData);
+        }
+        
+        successCount++;
+      } catch (error) {
+        console.error(`Failed to send message to ${userId}:`, error);
+        failCount++;
+      }
+    }
+    
+    if (req.files) {
+      if (req.files.mediaFile && fs.existsSync(req.files.mediaFile[0].path)) {
+        fs.unlinkSync(req.files.mediaFile[0].path);
+      }
+    }
+    
+    res.json({ success: true, successCount, failCount });
+  } catch (error) {
+    console.error('Error sending mass DM:', error);
+    res.status(500).json({ error: 'Failed to send mass DM' });
+  }
+});
+
+app.get('/pinned', requireAuth, async (req, res) => {
+  try {
+    const pinnedMessage = await getPinnedMessage();
+    res.render('pinned', { pinnedMessage });
+  } catch (error) {
+    console.error('Error loading pinned page:', error);
+    res.status(500).send('Error loading pinned page');
+  }
+});
+
+app.post('/api/pinned-message', requireAuth, async (req, res) => {
+  try {
+    const { message } = req.body;
+    await savePinnedMessage(message);
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error saving pinned message:', error);
+    res.status(500).json({ error: 'Failed to save pinned message' });
+  }
+});
+
+app.get('/api/pinned-message', requireAuth, async (req, res) => {
+  try {
+    const pinnedMessage = await getPinnedMessage();
+    res.json(pinnedMessage);
+  } catch (error) {
+    console.error('Error fetching pinned message:', error);
+    res.status(500).json({ error: 'Failed to fetch pinned message' });
+  }
+});
+
+app.get('/payments', requireAuth, async (req, res) => {
+  try {
+    const paymentStats = await getPaymentStats();
+    res.render('payments', { paymentStats });
+  } catch (error) {
+    console.error('Error loading payments page:', error);
+    res.status(500).send('Error loading payments page');
+  }
+});
+
+app.get('/api/payment-stats', requireAuth, async (req, res) => {
+  try {
+    const paymentStats = await getPaymentStats();
+    res.json(paymentStats);
+  } catch (error) {
+    console.error('Error fetching payment stats:', error);
+    res.status(500).json({ error: 'Failed to fetch payment stats' });
+  }
+});
+
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`🌐 Web panel running on http://0.0.0.0:${PORT}`);
+});
+
+module.exports = app;

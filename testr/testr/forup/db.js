@@ -1,0 +1,314 @@
+const { MongoClient } = require('mongodb');
+
+let client;
+let db;
+let messagesCollection;
+let mediaConfigCollection;
+let pinnedMessagesCollection;
+let paymentsCollection;
+
+async function connectDB() {
+  try {
+    client = new MongoClient(process.env.MONGO_URI);
+    await client.connect();
+    console.log('✅ Connected to MongoDB');
+    
+    db = client.db('telegram_bot');
+    messagesCollection = db.collection('messages');
+    mediaConfigCollection = db.collection('media_config');
+    pinnedMessagesCollection = db.collection('pinned_messages');
+    paymentsCollection = db.collection('payments');
+    
+    await messagesCollection.createIndex({ user_id: 1, timestamp: -1 });
+    await mediaConfigCollection.createIndex({ filename: 1 });
+    await paymentsCollection.createIndex({ user_id: 1, timestamp: -1 });
+    
+    return db;
+  } catch (error) {
+    console.error('❌ MongoDB connection error:', error);
+    process.exit(1);
+  }
+}
+
+async function saveMessage(userId, message, from) {
+  try {
+    const doc = {
+      user_id: userId,
+      message: message,
+      from: from,
+      timestamp: new Date()
+    };
+    
+    await messagesCollection.insertOne(doc);
+    return doc;
+  } catch (error) {
+    console.error('Error saving message:', error);
+    throw error;
+  }
+}
+
+async function getLastMessages(userId, limit = 20) {
+  try {
+    const messages = await messagesCollection
+      .find({ user_id: userId })
+      .sort({ timestamp: -1 })
+      .limit(limit)
+      .toArray();
+    
+    return messages.reverse();
+  } catch (error) {
+    console.error('Error fetching messages:', error);
+    return [];
+  }
+}
+
+async function getStats() {
+  try {
+    const totalMessages = await messagesCollection.countDocuments();
+    const totalUsers = await messagesCollection.distinct('user_id');
+    const userMessages = await messagesCollection.countDocuments({ from: 'user' });
+    const aiMessages = await messagesCollection.countDocuments({ from: 'ai' });
+    
+    const recentMessages = await messagesCollection
+      .find()
+      .sort({ timestamp: -1 })
+      .limit(10)
+      .toArray();
+    
+    return {
+      totalMessages,
+      totalUsers: totalUsers.length,
+      userMessages,
+      aiMessages,
+      recentMessages
+    };
+  } catch (error) {
+    console.error('Error fetching stats:', error);
+    return {
+      totalMessages: 0,
+      totalUsers: 0,
+      userMessages: 0,
+      aiMessages: 0,
+      recentMessages: []
+    };
+  }
+}
+
+async function getAllUsers() {
+  try {
+    const users = await messagesCollection.aggregate([
+      {
+        $group: {
+          _id: '$user_id',
+          messageCount: { $sum: 1 },
+          lastMessage: { $max: '$timestamp' }
+        }
+      },
+      {
+        $sort: { lastMessage: -1 }
+      }
+    ]).toArray();
+    
+    return users.map(user => ({
+      userId: user._id,
+      messageCount: user.messageCount,
+      lastMessage: user.lastMessage
+    }));
+  } catch (error) {
+    console.error('Error fetching users:', error);
+    return [];
+  }
+}
+
+async function getUserConversation(userId, limit = 50) {
+  try {
+    const messages = await messagesCollection
+      .find({ user_id: userId })
+      .sort({ timestamp: -1 })
+      .limit(limit)
+      .toArray();
+    
+    return messages.reverse();
+  } catch (error) {
+    console.error('Error fetching conversation:', error);
+    return [];
+  }
+}
+
+async function deleteUserMessages(userId) {
+  try {
+    const result = await messagesCollection.deleteMany({ user_id: userId });
+    return result.deletedCount;
+  } catch (error) {
+    console.error('Error deleting messages:', error);
+    throw error;
+  }
+}
+
+async function saveMediaConfig(filename, category, price = null) {
+  try {
+    const doc = {
+      filename: filename,
+      category: category,
+      price: price,
+      createdAt: new Date()
+    };
+    
+    await mediaConfigCollection.updateOne(
+      { filename: filename },
+      { $set: doc },
+      { upsert: true }
+    );
+    return doc;
+  } catch (error) {
+    console.error('Error saving media config:', error);
+    throw error;
+  }
+}
+
+async function getMediaConfig(filename) {
+  try {
+    return await mediaConfigCollection.findOne({ filename: filename });
+  } catch (error) {
+    console.error('Error fetching media config:', error);
+    return null;
+  }
+}
+
+async function getAllMediaConfigs() {
+  try {
+    return await mediaConfigCollection.find().toArray();
+  } catch (error) {
+    console.error('Error fetching all media configs:', error);
+    return [];
+  }
+}
+
+async function deleteMediaConfig(filename) {
+  try {
+    await mediaConfigCollection.deleteOne({ filename: filename });
+  } catch (error) {
+    console.error('Error deleting media config:', error);
+    throw error;
+  }
+}
+
+async function savePinnedMessage(message) {
+  try {
+    const doc = {
+      message: message,
+      createdAt: new Date()
+    };
+    
+    await pinnedMessagesCollection.deleteMany({});
+    await pinnedMessagesCollection.insertOne(doc);
+    return doc;
+  } catch (error) {
+    console.error('Error saving pinned message:', error);
+    throw error;
+  }
+}
+
+async function getPinnedMessage() {
+  try {
+    return await pinnedMessagesCollection.findOne();
+  } catch (error) {
+    console.error('Error fetching pinned message:', error);
+    return null;
+  }
+}
+
+async function savePayment(userId, fileName, amount) {
+  try {
+    const doc = {
+      user_id: userId,
+      file: fileName,
+      amount: amount,
+      timestamp: new Date()
+    };
+    
+    await paymentsCollection.insertOne(doc);
+    return doc;
+  } catch (error) {
+    console.error('Error saving payment:', error);
+    throw error;
+  }
+}
+
+async function getPaymentStats() {
+  try {
+    const totalPayments = await paymentsCollection.countDocuments();
+    const totalRevenue = await paymentsCollection.aggregate([
+      {
+        $group: {
+          _id: null,
+          total: { $sum: '$amount' }
+        }
+      }
+    ]).toArray();
+    
+    const recentPayments = await paymentsCollection
+      .find()
+      .sort({ timestamp: -1 })
+      .limit(10)
+      .toArray();
+    
+    return {
+      totalPayments,
+      totalRevenue: totalRevenue.length > 0 ? totalRevenue[0].total : 0,
+      recentPayments
+    };
+  } catch (error) {
+    console.error('Error fetching payment stats:', error);
+    return {
+      totalPayments: 0,
+      totalRevenue: 0,
+      recentPayments: []
+    };
+  }
+}
+
+async function deleteAllData() {
+  try {
+    const messagesDeleted = await messagesCollection.deleteMany({});
+    const mediaConfigDeleted = await mediaConfigCollection.deleteMany({});
+    const paymentsDeleted = await paymentsCollection.deleteMany({});
+    
+    return {
+      messagesDeleted: messagesDeleted.deletedCount,
+      mediaConfigDeleted: mediaConfigDeleted.deletedCount,
+      paymentsDeleted: paymentsDeleted.deletedCount,
+      total: messagesDeleted.deletedCount + mediaConfigDeleted.deletedCount + paymentsDeleted.deletedCount
+    };
+  } catch (error) {
+    console.error('Error deleting all data:', error);
+    throw error;
+  }
+}
+
+async function closeDB() {
+  if (client) {
+    await client.close();
+    console.log('MongoDB connection closed');
+  }
+}
+
+module.exports = {
+  connectDB,
+  saveMessage,
+  getLastMessages,
+  getStats,
+  getAllUsers,
+  getUserConversation,
+  deleteUserMessages,
+  deleteAllData,
+  saveMediaConfig,
+  getMediaConfig,
+  getAllMediaConfigs,
+  deleteMediaConfig,
+  savePinnedMessage,
+  getPinnedMessage,
+  savePayment,
+  getPaymentStats,
+  closeDB
+};

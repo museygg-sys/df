@@ -1,0 +1,556 @@
+  require('dotenv').config();
+const { Telegraf } = require('telegraf');
+const Groq = require('groq-sdk');
+const { connectDB, saveMessage, getLastMessages, savePayment } = require('./db');
+const fs = require('fs');
+const path = require('path');
+
+const bot = new Telegraf(process.env.TELEGRAM_BOT_TOKEN || process.env.BOT_TOKEN);
+const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+
+const SYSTEM_INSTRUCTIONS = `
+Tu es un agent AI dans un DM OnlyFans. Tu dois te comporter comme une vraie créatrice :
+ -Ne pas envoiyer de photo gratuit si c'est deja envoiyer 
+ -ne pas directement envoiyer des photo sans demande de l'utilisateur ou sans faire connaissance avec l'utilisateur 
+
+1. Toujours commencer par faire connaissance avant d'envoyer du contenu.
+2. Pose des questions simples, naturelles, engageantes, pour connaître l'utilisateur.
+3. Répond uniquement à la demande de l'utilisateur.
+4. Ne jamais envoyer directement un contenu payant.
+5. Envoie uniquement des contenus gratuits appropriés :
+   - Selfie léger (free/selfie.jpg)
+   - Photo avant-goût floutée (free/preview.jpg)
+6. Trouve le bon timing pour envoyer plus tard un contenu premium (pay/pro.jpg, pay/guide.pdf).
+7. Réponses très courtes et naturelles (max 10 mots), jamais spam ni messages trop longs.
+8. Texte et actions doivent être formatés uniquement en :
+   A) Texte → envoyer directement à l'utilisateur
+   B) JSON → pour envoyer une action média
+      Exemples :
+      { "action": "send_photo", "file": "free/selfie.jpg", "caption": "Voici un petit selfie 😘" }
+      { "action": "send_document", "file": "pay/guide.pdf", "price": 50, "title": "Guide exclusif", "description": "Découvrez mon contenu premium" }
+9. Toujours analyser la demande de l'utilisateur et y répondre de manière adaptée.
+10. Ajuste le timing d'envoi de contenu payant selon l'intérêt de l'utilisateur.
+11. Ne jamais exagérer ou envoyer des messages irréalistes.
+12. Ne jamais modifier le contenu du JSON ou du texte.
+
+Disponibles :
+- free/selfie.jpg → photo gratuite
+- free/preview.jpg → photo floutée / avant-goût
+les photo pro ou exclusives sont dans le dossier pay 
+- pay/premium.jpg → photo premium
+- pay/pro.jpg → photo premium
+- pay/guide.pdf → guide premium
+`;
+
+
+
+async function getAIResponse(userId, userMessage) {
+  try {
+    const conversationHistory = await getLastMessages(userId, 20);
+    
+    const messages = [
+      {
+        role: 'system',
+        content: SYSTEM_INSTRUCTIONS
+      }
+    ];
+    
+    if (conversationHistory.length > 0) {
+      const contextMessages = conversationHistory.map(msg => ({
+        role: msg.from === 'user' ? 'user' : 'assistant',
+        content: msg.message
+      }));
+      messages.push(...contextMessages);
+    }
+    
+    messages.push({
+      role: 'user',
+      content: userMessage
+    });
+    
+    const completion = await groq.chat.completions.create({
+      model: 'groq/compound-mini',
+      messages: messages,
+      temperature: 0.7,
+      max_tokens: 1024,
+    });
+    
+    return completion.choices[0]?.message?.content || 'Sorry, I could not generate a response.';
+  } catch (error) {
+    console.error('Groq API error:', error);
+    throw error;
+  }
+}
+
+async function validateAndProcessResponse(rawResponse) {
+  try {
+    const validationPrompt = `Tu es un validateur de réponses. Tu reçois une réponse brute qui peut contenir du texte et/ou un objet JSON avec une action.
+ vefie d'abord si la reponse respecte le contexte et les regles de l'agent ai et suis la logique SYSTEM_INSTRUCTIONS 
+Ta tâche est d'analyser cette réponse et de la reformater proprement selon ces règles :
+
+1. Si la réponse contient UNIQUEMENT du texte (pas de JSON), renvoie exactement :
+{
+  "type": "text_only",
+  "text": "le texte complet ici"
+}
+
+2. Si la réponse contient du texte ET un JSON avec une action, renvoie exactement :
+{
+  "type": "text_and_action",
+  "textBefore": "texte avant le JSON (peut être vide)",
+  "action": { l'objet JSON complet avec action, file, etc },
+  "textAfter": "texte après le JSON (peut être vide)"
+}
+
+3. Si la réponse contient UNIQUEMENT un JSON avec action, renvoie exactement :
+{
+  "type": "action_only",
+  "action": { l'objet JSON complet }
+}
+
+IMPORTANT : 
+- Ne modifie JAMAIS le contenu du texte ou du JSON
+- Extrait exactement ce qui est présent
+- Renvoie UNIQUEMENT du JSON valide, rien d'autre
+- Si tu trouves un JSON avec "action", extrais-le complètement
+
+Voici la réponse à valider :
+
+${rawResponse}`;
+
+    const validation = await groq.chat.completions.create({
+      model: 'groq/compound-mini',
+      messages: [
+        {
+          role: 'user',
+          content: validationPrompt
+        }
+      ],
+      temperature: 0.1,
+      max_tokens: 2048,
+    });
+    
+    const validatedResponse = validation.choices[0]?.message?.content || '';
+    console.log('Validation response:', validatedResponse);
+    
+    const jsonMatch = validatedResponse.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]);
+      return parsed;
+    }
+    
+    return {
+      type: 'text_only',
+      text: rawResponse
+    };
+    
+  } catch (error) {
+    console.error('Validation error:', error);
+    return {
+      type: 'text_only',
+      text: rawResponse
+    };
+  }
+}
+
+function extractJSON(str) {
+  const trimmed = str.trim();
+  
+  if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === 'object' && parsed.action) {
+        return {
+          json: parsed,
+          textBefore: '',
+          textAfter: ''
+        };
+      }
+    } catch (e) {
+    }
+  }
+  
+  function findBalancedJSON(text, startIndex) {
+    let braceCount = 0;
+    let inString = false;
+    let escapeNext = false;
+    let startPos = -1;
+    
+    for (let i = startIndex; i < text.length; i++) {
+      const char = text[i];
+      
+      if (escapeNext) {
+        escapeNext = false;
+        continue;
+      }
+      
+      if (char === '\\') {
+        escapeNext = true;
+        continue;
+      }
+      
+      if (char === '"') {
+        inString = !inString;
+        continue;
+      }
+      
+      if (!inString) {
+        if (char === '{') {
+          if (braceCount === 0) startPos = i;
+          braceCount++;
+        } else if (char === '}') {
+          braceCount--;
+          if (braceCount === 0 && startPos !== -1) {
+            return { start: startPos, end: i + 1 };
+          }
+        }
+      }
+    }
+    return null;
+  }
+  
+  const actionIndex = str.indexOf('"action"');
+  if (actionIndex === -1) return null;
+  
+  let searchStart = actionIndex;
+  while (searchStart > 0 && str[searchStart] !== '{') {
+    searchStart--;
+  }
+  
+  const result = findBalancedJSON(str, searchStart);
+  if (!result) return null;
+  
+  try {
+    const jsonStr = str.substring(result.start, result.end);
+    const parsed = JSON.parse(jsonStr);
+    
+    if (parsed && typeof parsed === 'object' && parsed.action) {
+      return {
+        json: parsed,
+        textBefore: str.substring(0, result.start).trim(),
+        textAfter: str.substring(result.end).trim()
+      };
+    }
+  } catch (e) {
+    return null;
+  }
+  
+  return null;
+}
+
+async function handleMediaAction(ctx, action) {
+  try {
+    const mediaDir = path.join(__dirname, 'media');
+    const requestedPath = path.normalize(action.file);
+    
+    if (requestedPath.includes('..') || path.isAbsolute(requestedPath)) {
+      await ctx.reply('❌ Invalid file path.');
+      return;
+    }
+    
+    const filePath = path.join(mediaDir, requestedPath);
+    const resolvedPath = path.resolve(filePath);
+    const resolvedMediaDir = path.resolve(mediaDir);
+    
+    const relativePath = path.relative(resolvedMediaDir, resolvedPath);
+    
+    if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
+      await ctx.reply('❌ Access denied: file outside media directory.');
+      return;
+    }
+    
+    const normalizedRelativePath = relativePath.split(path.sep).join('/');
+    
+    if (!normalizedRelativePath.startsWith('free/') && !normalizedRelativePath.startsWith('pay/')) {
+      await ctx.reply('❌ Access denied: file must be in free/ or pay/ directory.');
+      return;
+    }
+    
+    if (!fs.existsSync(filePath)) {
+      await ctx.reply(`❌ File not found: ${action.file}`);
+      return;
+    }
+    
+    const isPremium = normalizedRelativePath.startsWith('pay/');
+    
+    if (isPremium) {
+      let priceStars = action.price || 50;
+      if (typeof priceStars === 'string') {
+        priceStars = parseInt(priceStars.replace(/[^\d]/g, '')) || 50;
+      }
+      const title = action.title || 'Contenu Premium';
+      const description = action.description || 'Accédez à ce contenu exclusif';
+      
+      const invoiceData = {
+        title: title,
+        description: description,
+        payload: JSON.stringify({
+          userId: ctx.from.id,
+          file: action.file,
+          action: action.action,
+          caption: action.caption || '',
+          price: priceStars
+        }),
+        provider_token: '',
+        currency: 'XTR',
+        prices: [{ label: title, amount: priceStars }]
+      };
+      
+      await ctx.replyWithInvoice(invoiceData);
+      return;
+    }
+    
+    if (action.action === 'send_photo') {
+      await ctx.replyWithPhoto(
+        { source: filePath },
+        { caption: action.caption || '' }
+      );
+    } else if (action.action === 'send_document') {
+      await ctx.replyWithDocument(
+        { source: filePath },
+        { caption: action.caption || '' }
+      );
+    }
+  } catch (error) {
+    console.error('Error handling media action:', error);
+    await ctx.reply('❌ Error processing media request.');
+  }
+}
+
+bot.start(async (ctx) => {
+  const welcomeMessage = `👋 Welcome to the AI Bot!
+
+I'm powered by Groq AI and I can:
+- Have intelligent conversations with you
+- Send you media files
+- Remember our conversation history
+
+Just send me a message to get started!`;
+  
+  await ctx.reply(welcomeMessage);
+});
+
+bot.on('text', async (ctx) => {
+  const userId = ctx.from.id.toString();
+  const userMessage = ctx.message.text;
+  
+  if (userMessage.startsWith('/')) return;
+  
+  try {
+    await saveMessage(userId, userMessage, 'user');
+    
+    await ctx.sendChatAction('typing');
+    
+    const aiResponse = await getAIResponse(userId, userMessage);
+    console.log('Raw AI response:', aiResponse);
+    
+    const validated = await validateAndProcessResponse(aiResponse);
+    console.log('Validated response:', JSON.stringify(validated, null, 2));
+    
+    if (validated.type === 'text_only') {
+      await ctx.reply(validated.text);
+      await saveMessage(userId, aiResponse, 'ai');
+    } 
+    else if (validated.type === 'action_only') {
+      await handleMediaAction(ctx, validated.action);
+      await saveMessage(userId, aiResponse, 'ai');
+    } 
+    else if (validated.type === 'text_and_action') {
+      if (validated.textBefore) {
+        await ctx.reply(validated.textBefore);
+      }
+      
+      await handleMediaAction(ctx, validated.action);
+      
+      if (validated.textAfter) {
+        await ctx.reply(validated.textAfter);
+      }
+      
+      await saveMessage(userId, aiResponse, 'ai');
+    }
+    else {
+      await ctx.reply(aiResponse);
+      await saveMessage(userId, aiResponse, 'ai');
+    }
+    
+  } catch (error) {
+    console.error('Error processing message:', error);
+    await ctx.reply('❌ Sorry, an error occurred. Please try again.');
+  }
+});
+
+bot.on('pre_checkout_query', async (ctx) => {
+  try {
+    const payloadData = JSON.parse(ctx.preCheckoutQuery.invoice_payload);
+    
+    if (payloadData.massInvoice) {
+      const invoiceContentDir = path.join(__dirname, 'invoice_content');
+      const contentFilePath = path.join(invoiceContentDir, payloadData.contentFile);
+      
+      if (!fs.existsSync(contentFilePath)) {
+        await ctx.answerPreCheckoutQuery(false, 'Le contenu n\'est plus disponible.');
+        return;
+      }
+      
+      await ctx.answerPreCheckoutQuery(true);
+      return;
+    }
+    
+    const mediaDir = path.join(__dirname, 'media');
+    const requestedPath = path.normalize(payloadData.file);
+    
+    if (requestedPath.includes('..') || path.isAbsolute(requestedPath)) {
+      await ctx.answerPreCheckoutQuery(false, 'Chemin de fichier invalide.');
+      return;
+    }
+    
+    const filePath = path.join(mediaDir, requestedPath);
+    const resolvedPath = path.resolve(filePath);
+    const resolvedMediaDir = path.resolve(mediaDir);
+    
+    const relativePath = path.relative(resolvedMediaDir, resolvedPath);
+    
+    if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
+      await ctx.answerPreCheckoutQuery(false, 'Accès refusé au fichier.');
+      return;
+    }
+    
+    if (!fs.existsSync(filePath)) {
+      await ctx.answerPreCheckoutQuery(false, 'Le fichier demandé n\'existe plus.');
+      return;
+    }
+    
+    const normalizedRelativePath = relativePath.split(path.sep).join('/');
+    if (!normalizedRelativePath.startsWith('pay/')) {
+      await ctx.answerPreCheckoutQuery(false, 'Ce fichier n\'est pas un contenu premium.');
+      return;
+    }
+    
+    await ctx.answerPreCheckoutQuery(true);
+  } catch (error) {
+    console.error('Pre-checkout error:', error);
+    await ctx.answerPreCheckoutQuery(false, 'Une erreur est survenue lors de la vérification du paiement.');
+  }
+});
+
+bot.on('successful_payment', async (ctx) => {
+  try {
+    const payment = ctx.message.successful_payment;
+    const payloadData = JSON.parse(payment.invoice_payload);
+    
+    await ctx.reply(`✅ Paiement réussi! Merci pour votre achat de ${payment.total_amount} ⭐ Stars`);
+    
+    if (payloadData.massInvoice) {
+      const invoiceContentDir = path.join(__dirname, 'invoice_content');
+      const contentFilePath = path.join(invoiceContentDir, payloadData.contentFile);
+      
+      if (!fs.existsSync(contentFilePath)) {
+        await ctx.reply('❌ Le contenu n\'est plus disponible. Veuillez contacter le support pour un remboursement.');
+        console.error(`Mass invoice content file not found: ${payloadData.contentFile}`);
+        return;
+      }
+      
+      await savePayment(ctx.from.id.toString(), `mass_invoice:${payloadData.contentFile}`, payment.total_amount);
+      
+      const extension = path.extname(contentFilePath).toLowerCase();
+      const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
+      const videoExtensions = ['.mp4', '.avi', '.mov', '.mkv'];
+      
+      if (imageExtensions.includes(extension)) {
+        await ctx.replyWithPhoto(
+          { source: contentFilePath },
+          { caption: payloadData.contentCaption || '🎉 Voici votre contenu premium!' }
+        );
+      } else if (videoExtensions.includes(extension)) {
+        await ctx.replyWithVideo(
+          { source: contentFilePath },
+          { caption: payloadData.contentCaption || '🎉 Voici votre contenu premium!' }
+        );
+      } else {
+        await ctx.replyWithDocument(
+          { source: contentFilePath },
+          { caption: payloadData.contentCaption || '🎉 Voici votre contenu premium!' }
+        );
+      }
+      
+      console.log(`Mass invoice payment successful: User ${ctx.from.id}, File ${payloadData.contentFile}, Amount ${payment.total_amount} stars`);
+      return;
+    }
+    
+    const mediaDir = path.join(__dirname, 'media');
+    const requestedPath = path.normalize(payloadData.file);
+    
+    if (requestedPath.includes('..') || path.isAbsolute(requestedPath)) {
+      await ctx.reply('❌ Paiement reçu mais le fichier demandé est invalide. Veuillez contacter le support.');
+      console.error(`Invalid file path in payment: ${payloadData.file}`);
+      return;
+    }
+    
+    const filePath = path.join(mediaDir, requestedPath);
+    const resolvedPath = path.resolve(filePath);
+    const resolvedMediaDir = path.resolve(mediaDir);
+    
+    const relativePath = path.relative(resolvedMediaDir, resolvedPath);
+    
+    if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
+      await ctx.reply('❌ Paiement reçu mais accès au fichier refusé. Veuillez contacter le support.');
+      console.error(`File outside media directory: ${payloadData.file}`);
+      return;
+    }
+    
+    if (!fs.existsSync(filePath)) {
+      await ctx.reply('❌ Paiement reçu mais le fichier n\'est plus disponible. Veuillez contacter le support pour un remboursement.');
+      console.error(`File not found for payment: ${payloadData.file}`);
+      return;
+    }
+    
+    await savePayment(ctx.from.id.toString(), payloadData.file, payment.total_amount);
+    
+    if (payloadData.action === 'send_photo') {
+      await ctx.replyWithPhoto(
+        { source: filePath },
+        { caption: payloadData.caption || '🎉 Voici votre contenu premium!' }
+      );
+    } else if (payloadData.action === 'send_document') {
+      await ctx.replyWithDocument(
+        { source: filePath },
+        { caption: payloadData.caption || '🎉 Voici votre contenu premium!' }
+      );
+    }
+    
+    console.log(`Payment successful: User ${payloadData.userId}, File ${payloadData.file}, Amount ${payment.total_amount} stars`);
+  } catch (error) {
+    console.error('Error handling successful payment:', error);
+    await ctx.reply('❌ Une erreur est survenue lors de la livraison de votre contenu. Veuillez contacter le support.');
+  }
+});
+
+async function startBot() {
+  try {
+    bot.launch().then(() => {
+      console.log('🤖 Bot is running!');
+    });
+    
+    process.once('SIGINT', () => {
+      bot.stop('SIGINT');
+      process.exit(0);
+    });
+    process.once('SIGTERM', () => {
+      bot.stop('SIGTERM');
+      process.exit(0);
+    });
+    
+  } catch (error) {
+    console.error('Failed to start bot:', error);
+    process.exit(1);
+  }
+}
+
+if (require.main === module) {
+  (async () => {
+    await connectDB();
+    await startBot();
+  })();
+}
+
+module.exports = { startBot };

@@ -1,0 +1,11 @@
+node_modules/
+.env
+*.log
+.DS_Store
+.cache/
+.local/
+attached_assets/
+TeleMonBot/
+bb.js
+temp_uploads/
+invoice_content/
