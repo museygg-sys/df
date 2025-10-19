@@ -61,6 +61,30 @@
 
         <hr style="margin: 30px 0;">
 
+        <h3>👤 Mode Humain</h3>
+        <p style="color: #666; font-size: 14px;">Ajoute un délai de 5 à 10 minutes avant que le bot réponde pour simuler un comportement plus naturel</p>
+        
+        <div class="form-group">
+          <label for="humanModeEnabled" style="display: flex; align-items: center; gap: 10px;">
+            <input type="checkbox" id="humanModeEnabled" name="humanModeEnabled" <%= config.humanMode && config.humanMode.enabled ? 'checked' : '' %>>
+            Activer le mode humain
+          </label>
+        </div>
+
+        <div id="humanModeSettings" style="<%= config.humanMode && config.humanMode.enabled ? '' : 'display: none;' %> margin-left: 20px;">
+          <div class="form-group">
+            <label for="humanDelayMin">Délai minimum (minutes)</label>
+            <input type="number" id="humanDelayMin" name="humanDelayMin" min="1" max="60" value="<%= config.humanMode ? config.humanMode.delayMin : 5 %>">
+          </div>
+
+          <div class="form-group">
+            <label for="humanDelayMax">Délai maximum (minutes)</label>
+            <input type="number" id="humanDelayMax" name="humanDelayMax" min="1" max="60" value="<%= config.humanMode ? config.humanMode.delayMax : 10 %>">
+          </div>
+        </div>
+
+        <hr style="margin: 30px 0;">
+
         <h3>📊 Phases de Conversation</h3>
         <p style="color: #666; font-size: 14px;">Définissez les phases de conversation pour guider l'IA selon le nombre de messages de l'utilisateur</p>
 
@@ -95,6 +119,15 @@
 
   <script>
     let phaseIndex = <%= config.phases.length %>;
+
+    document.getElementById('humanModeEnabled').addEventListener('change', function(e) {
+      const settings = document.getElementById('humanModeSettings');
+      if (e.target.checked) {
+        settings.style.display = 'block';
+      } else {
+        settings.style.display = 'none';
+      }
+    });
 
     function addPhase() {
       const container = document.getElementById('phases-container');
@@ -135,6 +168,15 @@
         alert('Le délai minimum doit être inférieur ou égal au délai maximum');
         return;
       }
+
+      const humanModeEnabled = document.getElementById('humanModeEnabled').checked;
+      const humanDelayMin = parseInt(document.getElementById('humanDelayMin').value) || 5;
+      const humanDelayMax = parseInt(document.getElementById('humanDelayMax').value) || 10;
+      
+      if (humanModeEnabled && humanDelayMin > humanDelayMax) {
+        alert('Le délai minimum du mode humain doit être inférieur ou égal au délai maximum');
+        return;
+      }
       
       const phases = [];
       document.querySelectorAll('.phase-item').forEach(item => {
@@ -152,6 +194,7 @@
       
       const config = {
         responseDelay: { min: delayMin, max: delayMax },
+        humanMode: { enabled: humanModeEnabled, delayMin: humanDelayMin, delayMax: humanDelayMax },
         phases: phases
       };
       

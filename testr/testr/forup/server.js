@@ -475,7 +475,7 @@ app.get('/config', requireAuth, async (req, res) => {
 
 app.post('/api/bot-config', requireAuth, async (req, res) => {
   try {
-    const { responseDelay, phases } = req.body;
+    const { responseDelay, humanMode, phases } = req.body;
     
     if (!responseDelay || !phases || !Array.isArray(phases)) {
       return res.status(400).json({ error: 'Invalid configuration data' });
@@ -492,6 +492,23 @@ app.post('/api/bot-config', requireAuth, async (req, res) => {
     if (responseDelay.min > responseDelay.max) {
       return res.status(400).json({ error: 'Minimum delay must be less than or equal to maximum delay' });
     }
+
+    if (humanMode) {
+      if (typeof humanMode.enabled !== 'boolean') {
+        return res.status(400).json({ error: 'Human mode enabled must be a boolean' });
+      }
+      if (humanMode.enabled) {
+        if (typeof humanMode.delayMin !== 'number' || typeof humanMode.delayMax !== 'number') {
+          return res.status(400).json({ error: 'Human mode delay must contain numeric min and max values' });
+        }
+        if (humanMode.delayMin < 0 || humanMode.delayMax < 0) {
+          return res.status(400).json({ error: 'Human mode delay values must be non-negative' });
+        }
+        if (humanMode.delayMin > humanMode.delayMax) {
+          return res.status(400).json({ error: 'Human mode minimum delay must be less than or equal to maximum delay' });
+        }
+      }
+    }
     
     if (phases.length === 0) {
       return res.status(400).json({ error: 'At least one phase is required' });
@@ -506,7 +523,7 @@ app.post('/api/bot-config', requireAuth, async (req, res) => {
       }
     }
     
-    await updateBotConfig({ responseDelay, phases });
+    await updateBotConfig({ responseDelay, humanMode, phases });
     res.json({ success: true });
   } catch (error) {
     console.error('Error updating bot config:', error);
