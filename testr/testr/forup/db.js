@@ -38,17 +38,17 @@ async function connectDB() {
       },
       { 
         name: 'PHASE_3', 
-        description: 'ENVOI DU PREMIER SELFIE - Après 2-3 messages de dirty talk, envoyer: {"action":"send_media","category":"free","file":"selfie.jpg"} puis écrire: "Je suis seule là… tu viendrais ? 😘"', 
+        description: 'ENVOI DU PREMIER SELFIE - Après 2-3 messages de dirty talk, envoyer au hasard: {"action":"send_media","category":"free","file":"selfie.jpg"} OU {"action":"send_media","category":"free","file":"selfie2.jpg"} OU {"action":"send_media","category":"free","file":"selfie3.jpg"} OU {"action":"send_media","category":"free","file":"selfie4.jpg"} puis écrire: "Je suis seule là… tu viendrais ? 😘"', 
         messageCount: 11 
       },
       { 
         name: 'PHASE_4', 
-        description: 'ENVOI PHOTO PAYANTE - Si utilisateur réagit positivement, envoyer au hasard: {"action":"send_media","category":"pay","file":"premium.jpg"} OU {"action":"send_media","category":"pay","file":"pro.jpg"}. Écrire avant/après: "Celle-là elle est trop chaude… mais je peux pas la laisser gratuite 🥵"', 
+        description: 'ENVOI PHOTO/VIDEO PAYANTE - Si utilisateur réagit positivement, envoyer au hasard: {"action":"send_media","category":"pay","file":"prophoto1.jpg"} OU {"action":"send_media","category":"pay","file":"provideo1.mp4"}. Écrire avant/après: "Celle-là elle est trop chaude… mais je peux pas la laisser gratuite 🥵"', 
         messageCount: 15 
       },
       { 
         name: 'PHASE_5', 
-        description: 'CONTENU EXCLUSIF - Si utilisateur achète, proposer contenu exclusif: "Si tu veux je t\'en fais une encore plus perso 👀". Envoyer: {"action":"send_media","category":"pay","file":"pphoto.jpg"}', 
+        description: 'CONTENU EXCLUSIF VIDEO - Si utilisateur achète, proposer video exclusif: "Si tu veux je t\'en fais une encore plus perso 👀". Envoyer au hasard: {"action":"send_media","category":"pay","file":"provideo2.mp4"} OU {"action":"send_media","category":"pay","file":"provideo3.mp4"} OU {"action":"send_media","category":"pay","file":"prophoto2.jpg"}', 
         messageCount: 999 
       }
     ];

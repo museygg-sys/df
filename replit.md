@@ -45,9 +45,9 @@ Preferred communication style: Simple, everyday language.
 **Phase-Based User Journey (5 Phases)**
 - **PHASE_1** (messages 1-5): Discussion légère - Natural connection, friendly style, NO sexy content
 - **PHASE_2** (messages 6-8): Séduction/dirty talk - Progressively sexualize conversation with hints
-- **PHASE_3** (messages 9-11): First free selfie - Send selfie.jpg (free) with flirty text
-- **PHASE_4** (messages 12-15): Premium photo - Send premium.jpg OR pro.jpg (paid, random) with teasing message
-- **PHASE_5** (messages 16+): Exclusive content - Send pphoto.jpg (paid, unique) if user has purchased
+- **PHASE_3** (messages 9-11): First free selfie - Send random selfie (selfie.jpg/selfie2/selfie3/selfie4) with flirty text
+- **PHASE_4** (messages 12-15): Premium photo/video - Send prophoto1.jpg OR provideo1.mp4 (paid, random) with teasing message
+- **PHASE_5** (messages 16+): Exclusive video content - Send provideo2.mp4 OR provideo3.mp4 OR prophoto2.jpg (paid, random) if user has purchased
 
 **Purchase-Aware Behavior**:
 - Non-purchasers in Phase 4+: Bot becomes distant/vexed ("Ah t'es comme les autres 😅")
@@ -58,12 +58,13 @@ Preferred communication style: Simple, everyday language.
 ### Media Delivery System
 
 **Two-Tier Content Structure**
-- `media/free/`: No-cost content (selfie.jpg - used in Phase 3)
+- `media/free/`: No-cost content (used in Phase 3)
+  - selfie.jpg, selfie2.jpg, selfie3.jpg, selfie4.jpg (random selection)
 - `media/pay/`: Premium content requiring Telegram Stars payment
-  - premium.jpg (Phase 4 random option)
-  - pro.jpg (Phase 4 random option)
-  - pphoto.jpg (Phase 5 exclusive)
-  - guide.pdf (manual download)
+  - prophoto1.jpg (Phase 4 photo option)
+  - provideo1.mp4 (Phase 4 video option)
+  - prophoto2.jpg (Phase 5 photo option)
+  - provideo2.mp4, provideo3.mp4 (Phase 5 exclusive video options)
 
 **Security Implementation**
 - Path traversal prevention via directory validation
