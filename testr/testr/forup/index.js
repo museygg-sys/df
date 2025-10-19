@@ -129,7 +129,7 @@ IMPORTANT: Adapte ton comportement selon cette phase ET le statut d'achat. Ne sa
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: 'mistralai/mistral-7b-instruct:free',
+        model: 'cognitivecomputations/dolphin3.0-mistral-24b',
         messages: messages,
         temperature: 0.7,
         max_tokens: 1024
@@ -195,7 +195,7 @@ ${rawResponse}`;
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: 'cognitivecomputations/dolphin-mistral-24b-venice-edition:free',
+        model: 'cognitivecomputations/dolphin3.0-mistral-24b',
         messages: [
           {
             role: 'user',
