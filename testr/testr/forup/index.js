@@ -588,7 +588,28 @@ bot.on('successful_payment', async (ctx) => {
     
     await savePayment(ctx.from.id.toString(), payloadData.file, payment.total_amount);
     
-    if (payloadData.action === 'send_photo') {
+    const extension = path.extname(filePath).toLowerCase();
+    const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
+    const videoExtensions = ['.mp4', '.avi', '.mov', '.mkv'];
+    
+    if (payloadData.action === 'send_media') {
+      if (imageExtensions.includes(extension)) {
+        await ctx.replyWithPhoto(
+          { source: filePath },
+          { caption: payloadData.caption || '🎉 Voici votre contenu premium!' }
+        );
+      } else if (videoExtensions.includes(extension)) {
+        await ctx.replyWithVideo(
+          { source: filePath },
+          { caption: payloadData.caption || '🎉 Voici votre contenu premium!' }
+        );
+      } else {
+        await ctx.replyWithDocument(
+          { source: filePath },
+          { caption: payloadData.caption || '🎉 Voici votre contenu premium!' }
+        );
+      }
+    } else if (payloadData.action === 'send_photo') {
       await ctx.replyWithPhoto(
         { source: filePath },
         { caption: payloadData.caption || '🎉 Voici votre contenu premium!' }
