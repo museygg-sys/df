@@ -317,9 +317,9 @@ async function handleMediaAction(ctx, action) {
     const isPremium = normalizedRelativePath.startsWith('pay/');
     
     if (isPremium) {
-      let priceStars = action.price || 50;
+      let priceStars = action.price || 1;
       if (typeof priceStars === 'string') {
-        priceStars = parseInt(priceStars.replace(/[^\d]/g, '')) || 50;
+        priceStars = parseInt(priceStars.replace(/[^\d]/g, '')) || 1;
       }
       const title = action.title || 'Contenu Premium';
       const description = action.description || 'Accédez à ce contenu exclusif';
@@ -343,7 +343,28 @@ async function handleMediaAction(ctx, action) {
       return;
     }
     
-    if (action.action === 'send_photo') {
+    const extension = path.extname(filePath).toLowerCase();
+    const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
+    const videoExtensions = ['.mp4', '.avi', '.mov', '.mkv'];
+    
+    if (action.action === 'send_media') {
+      if (imageExtensions.includes(extension)) {
+        await ctx.replyWithPhoto(
+          { source: filePath },
+          { caption: action.caption || '' }
+        );
+      } else if (videoExtensions.includes(extension)) {
+        await ctx.replyWithVideo(
+          { source: filePath },
+          { caption: action.caption || '' }
+        );
+      } else {
+        await ctx.replyWithDocument(
+          { source: filePath },
+          { caption: action.caption || '' }
+        );
+      }
+    } else if (action.action === 'send_photo') {
       await ctx.replyWithPhoto(
         { source: filePath },
         { caption: action.caption || '' }
