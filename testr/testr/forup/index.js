@@ -277,7 +277,16 @@ function extractJSON(str) {
 async function handleMediaAction(ctx, action) {
   try {
     const mediaDir = path.join(__dirname, 'media');
-    const requestedPath = path.normalize(action.file);
+    
+    let requestedPath = action.file;
+    
+    if (action.category && (action.category === 'free' || action.category === 'pay')) {
+      if (!requestedPath.startsWith('free/') && !requestedPath.startsWith('pay/')) {
+        requestedPath = `${action.category}/${requestedPath}`;
+      }
+    }
+    
+    requestedPath = path.normalize(requestedPath);
     
     if (requestedPath.includes('..') || path.isAbsolute(requestedPath)) {
       await ctx.reply('❌ Invalid file path.');
@@ -307,6 +316,8 @@ async function handleMediaAction(ctx, action) {
       return;
     }
     
+    action.file = normalizedRelativePath;
+    
     const isPremium = normalizedRelativePath.startsWith('pay/');
     
     if (isPremium) {
@@ -322,7 +333,7 @@ async function handleMediaAction(ctx, action) {
         description: description,
         payload: JSON.stringify({
           userId: ctx.from.id,
-          file: action.file,
+          file: normalizedRelativePath,
           action: action.action,
           caption: action.caption || '',
           price: priceStars
