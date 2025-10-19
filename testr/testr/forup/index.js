@@ -415,7 +415,7 @@ async function handleMediaAction(ctx, action) {
 bot.start(async (ctx) => {
   const welcomeMessage = `👋 Welcome to the AI Bot!
 
-I'm powered by Groq AI and I can:
+I'm powered by OpenRouter AI and I can:
 - Have intelligent conversations with you
 - Send you media files
 - Remember our conversation history

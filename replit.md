@@ -1,8 +1,8 @@
-# Telegram Bot with Groq AI & Web Control Panel
+# Telegram Bot with OpenRouter AI & Web Control Panel
 
 ## Overview
 
-This is an AI-powered Telegram bot that acts as an OnlyFans-style content creator agent. It uses Groq AI for intelligent conversations, MongoDB for data persistence, and includes a comprehensive web-based admin control panel. The bot manages user conversations with context awareness, delivers free and premium media content, and integrates Telegram Stars for payments.
+This is an AI-powered Telegram bot that acts as an OnlyFans-style content creator agent. It uses OpenRouter AI for intelligent conversations, MongoDB for data persistence, and includes a comprehensive web-based admin control panel. The bot manages user conversations with context awareness, delivers free and premium media content, and integrates Telegram Stars for payments.
 
 ## User Preferences
 
