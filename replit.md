@@ -42,18 +42,28 @@ Preferred communication style: Simple, everyday language.
 4. `payments` - Telegram Stars payment records
 5. `bot_config` - Bot behavior configuration (response delays, conversation phases)
 
-**Phase-Based User Journey**
-- Introduction phase (5 messages): Simple engagement questions
-- Engagement phase (10 messages): Share free content
-- Premium phase (unlimited): Offer paid content
+**Phase-Based User Journey (5 Phases)**
+- **PHASE_1** (messages 1-5): Discussion légère - Natural connection, friendly style, NO sexy content
+- **PHASE_2** (messages 6-8): Séduction/dirty talk - Progressively sexualize conversation with hints
+- **PHASE_3** (messages 9-11): First free selfie - Send selfie.jpg (free) with flirty text
+- **PHASE_4** (messages 12-15): Premium photo - Send premium.jpg OR pro.jpg (paid, random) with teasing message
+- **PHASE_5** (messages 16+): Exclusive content - Send pphoto.jpg (paid, unique) if user has purchased
 
-**Rationale**: Structured phases create a natural progression from cold contact to monetization. Indexing on user_id and timestamp optimizes the frequent "last N messages" queries.
+**Purchase-Aware Behavior**:
+- Non-purchasers in Phase 4+: Bot becomes distant/vexed ("Ah t'es comme les autres 😅")
+- Purchasers in Phase 5: Bot becomes attached/exclusive with personalized content
+
+**Rationale**: Structured 5-phase progression creates natural escalation from cold contact to monetization. Message count thresholds ensure consistent pacing. Indexing on user_id and timestamp optimizes frequent "last N messages" queries. Purchase detection adapts bot personality to incentivize conversions.
 
 ### Media Delivery System
 
 **Two-Tier Content Structure**
-- `media/free/`: No-cost content (selfie.jpg, preview.jpg)
-- `media/pay/`: Premium content requiring Telegram Stars payment (premium.jpg, pro.jpg, guide.pdf)
+- `media/free/`: No-cost content (selfie.jpg - used in Phase 3)
+- `media/pay/`: Premium content requiring Telegram Stars payment
+  - premium.jpg (Phase 4 random option)
+  - pro.jpg (Phase 4 random option)
+  - pphoto.jpg (Phase 5 exclusive)
+  - guide.pdf (manual download)
 
 **Security Implementation**
 - Path traversal prevention via directory validation
