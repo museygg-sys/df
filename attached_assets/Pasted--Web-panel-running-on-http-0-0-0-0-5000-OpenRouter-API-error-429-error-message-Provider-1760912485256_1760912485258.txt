@@ -1,0 +1,24 @@
+🌐 Web panel running on http://0.0.0.0:5000
+OpenRouter API error: 429 {"error":{"message":"Provider returned error","code":429,"metadata":{"raw":"cognitivecomputations/dolphin-mistral-24b-venice-edition:free is temporarily rate-limited upstream. Please retry shortly, or add your own key to accumulate your rate limits: https://openrouter.ai/settings/integrations","provider_name":"Venice"}},"user_id":"user_34InSvKtkVAkVdGH67tSZwfUBb7"}
+OpenRouter API error: Error: OpenRouter API error: 429
+    at getAIResponse (/home/runner/workspace/testr/testr/forup/index.js:142:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async /home/runner/workspace/testr/testr/forup/index.js:526:24
+    at async execute (/home/runner/workspace/testr/testr/forup/node_modules/telegraf/lib/composer.js:518:17)
+    at async /home/runner/workspace/testr/testr/forup/node_modules/telegraf/lib/composer.js:519:21
+    at async execute (/home/runner/workspace/testr/testr/forup/node_modules/telegraf/lib/composer.js:518:17)
+    at async /home/runner/workspace/testr/testr/forup/node_modules/telegraf/lib/composer.js:519:21
+    at async execute (/home/runner/workspace/testr/testr/forup/node_modules/telegraf/lib/composer.js:518:17)
+    at async /home/runner/workspace/testr/testr/forup/node_modules/telegraf/lib/composer.js:519:21
+    at async execute (/home/runner/workspace/testr/testr/forup/node_modules/telegraf/lib/composer.js:518:17)
+Error processing message: Error: OpenRouter API error: 429
+    at getAIResponse (/home/runner/workspace/testr/testr/forup/index.js:142:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async /home/runner/workspace/testr/testr/forup/index.js:526:24
+    at async execute (/home/runner/workspace/testr/testr/forup/node_modules/telegraf/lib/composer.js:518:17)
+    at async /home/runner/workspace/testr/testr/forup/node_modules/telegraf/lib/composer.js:519:21
+    at async execute (/home/runner/workspace/testr/testr/forup/node_modules/telegraf/lib/composer.js:518:17)
+    at async /home/runner/workspace/testr/testr/forup/node_modules/telegraf/lib/composer.js:519:21
+    at async execute (/home/runner/workspace/testr/testr/forup/node_modules/telegraf/lib/composer.js:518:17)
+    at async /home/runner/workspace/testr/testr/forup/node_modules/telegraf/lib/composer.js:519:21
+    at async execute (/home/runner/workspace/testr/testr/forup/node_modules/telegraf/lib/composer.js:518:17)
