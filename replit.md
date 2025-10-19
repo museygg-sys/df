@@ -22,8 +22,8 @@ Preferred communication style: Simple, everyday language.
 
 ### AI Conversation System
 
-**Groq AI Integration with Context Management**
-- Uses `groq-sdk` with `compound-mini` model (referenced in code as llama-3.1-70b-versatile in README)
+**OpenRouter AI Integration with Context Management**
+- Uses OpenRouter API with `cognitivecomputations/dolphin-mistral-24b-venice-edition:free` model
 - Maintains rolling 20-message conversation history per user
 - System prompt engineered to act as OnlyFans creator with specific behavioral rules
 - Dual-format response handling: plain text for messages, JSON for media actions
@@ -116,10 +116,10 @@ Preferred communication style: Simple, everyday language.
 - Handles message routing, media sending, payment flows
 - Requires: `TELEGRAM_BOT_TOKEN` environment variable
 
-**Groq AI API**
-- AI model provider: `groq-sdk` v0.7.0
-- Model: compound-mini (referenced as llama-3.1-70b-versatile in docs)
-- Requires: `GROQ_API_KEY` environment variable
+**OpenRouter AI API**
+- AI model provider: OpenRouter (via fetch API)
+- Model: cognitivecomputations/dolphin-mistral-24b-venice-edition:free
+- Requires: `OPENROUTER_API_KEY` environment variable
 - Purpose: Natural language conversation generation and command interpretation
 
 **MongoDB**
@@ -151,7 +151,7 @@ Preferred communication style: Simple, everyday language.
 
 ```
 TELEGRAM_BOT_TOKEN - Telegram bot token from @BotFather
-GROQ_API_KEY - Groq AI API key
+OPENROUTER_API_KEY - OpenRouter AI API key from https://openrouter.ai/
 MONGO_URI - MongoDB connection string
 ADMIN_PASSWORD - Web panel admin password
 BOT_TOKEN - Alternative name for TELEGRAM_BOT_TOKEN
