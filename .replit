@@ -32,7 +32,7 @@ localPort = 5000
 externalPort = 80
 
 [[ports]]
-localPort = 45889
+localPort = 32893
 externalPort = 3000
 
 [deployment]
