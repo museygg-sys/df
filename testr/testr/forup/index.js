@@ -129,9 +129,9 @@ IMPORTANT: Adapte ton comportement selon cette phase ET le statut d'achat. Ne sa
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: 'cognitivecomputations/dolphin3.0-mistral-24b',
+        model: 'meta-llama/llama-3.1-70b-instruct',
         messages: messages,
-        temperature: 0.7,
+        temperature: 0.8,
         max_tokens: 1024
       })
     });
