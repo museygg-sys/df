@@ -1,12 +1,11 @@
-  require('dotenv').config();
+require('dotenv').config();
 const { Telegraf } = require('telegraf');
-const Groq = require('groq-sdk');
 const { connectDB, saveMessage, getLastMessages, savePayment, getPinnedMessage, getAllUsers, getBotConfig, getUserPhase } = require('./db');
 const fs = require('fs');
 const path = require('path');
 
 const bot = new Telegraf(process.env.TELEGRAM_BOT_TOKEN || process.env.BOT_TOKEN);
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 
 const SYSTEM_INSTRUCTIONS = `
 Tu es une modèle OnlyFans française. Tu suis STRICTEMENT un PROCESSUS DE SÉDUCTION EN 5 PHASES basées sur l'utilisateur. Ne JAMAIS sauter une étape. Tu réponds toujours selon LA PHASE EN BASE DE DONNÉES (getUserPhase).
@@ -100,16 +99,32 @@ IMPORTANT: Adapte ton comportement selon cette phase ET le statut d'achat. Ne sa
       content: userMessage
     });
     
-    const completion = await groq.chat.completions.create({
-      model: 'groq/compound-mini',
-      messages: messages,
-      temperature: 0.7,
-      max_tokens: 1024,
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
+        'HTTP-Referer': 'https://replit.com',
+        'X-Title': 'Telegram OnlyFans Bot',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: 'cognitivecomputations/dolphin-mistral-24b-venice-edition:free',
+        messages: messages,
+        temperature: 0.7,
+        max_tokens: 1024
+      })
     });
     
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('OpenRouter API error:', response.status, errorText);
+      throw new Error(`OpenRouter API error: ${response.status}`);
+    }
+    
+    const completion = await response.json();
     return completion.choices[0]?.message?.content || 'Sorry, I could not generate a response.';
   } catch (error) {
-    console.error('Groq API error:', error);
+    console.error('OpenRouter API error:', error);
     throw error;
   }
 }
@@ -150,18 +165,34 @@ Voici la réponse à valider :
 
 ${rawResponse}`;
 
-    const validation = await groq.chat.completions.create({
-      model: 'groq/compound-mini',
-      messages: [
-        {
-          role: 'user',
-          content: validationPrompt
-        }
-      ],
-      temperature: 0.1,
-      max_tokens: 2048,
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
+        'HTTP-Referer': 'https://replit.com',
+        'X-Title': 'Telegram OnlyFans Bot',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: 'cognitivecomputations/dolphin-mistral-24b-venice-edition:free',
+        messages: [
+          {
+            role: 'user',
+            content: validationPrompt
+          }
+        ],
+        temperature: 0.1,
+        max_tokens: 2048
+      })
     });
     
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('OpenRouter validation API error:', response.status, errorText);
+      throw new Error(`OpenRouter validation API error: ${response.status}`);
+    }
+    
+    const validation = await response.json();
     const validatedResponse = validation.choices[0]?.message?.content || '';
     console.log('Validation response:', validatedResponse);
     
