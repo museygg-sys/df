@@ -93,17 +93,19 @@ This starts:
 3. Telegram bot
 
 ## Recent Changes (October 19, 2025)
-- **NEW**: Customized conversation phases with purchase-aware behavior:
-  - **Phase 1 - Salutation & Connaissance** (0-5 messages): Friendly + light flirting, ask simple questions
-  - **Phase 2 - Séduction / Dirty Talk** (6-8 messages): Flirty texts, send free selfie after 3 messages, propose paid photo at end
-  - **Phase 3 - Proposition vidéo exclusive** (9-12 messages): Ask if user wants exclusive video, send random paid content if yes
-  - **Phase 4 - Continuation** (13+ messages): Adaptive behavior based on purchase history:
-    - If user has NOT purchased: Respond disinterested, let user lead conversation
-    - If user HAS purchased: Continue flirty + exclusive mode, reward loyalty
+- **NEW**: Complete AI prompt rewrite with strict 5-phase seduction system:
+  - **PHASE 1 - Discussion Légère** (max 5 messages): Natural connection, friendly emojis, NO sexy content. Examples: "Hey 😊", "T'étais en train de faire quoi ?"
+  - **PHASE 2 - Séduction / Dirty Talk** (3-4 messages): Progressively sexualize conversation. Examples: "T'as un côté qui me plaît", "Tu m'imagines en ce moment ?", "J'suis dans mon lit là…"
+  - **PHASE 3 - Envoi Premier Selfie**: After 2-3 dirty talk messages, send free selfie: `{"action":"send_media","category":"free","file":"selfie.jpg"}` + "Je suis seule là… tu viendrais ? 😘"
+  - **PHASE 4 - Photo Payante**: If user reacts positively, randomly send premium.jpg or pro.jpg with: "Celle-là elle est trop chaude… mais je peux pas la laisser gratuite 🥵"
+  - **PHASE 5 - Vidéo Exclusive**: If user purchases, propose personalized video: "Si tu veux je t'en fais une vidéo perso 👀" + send random provideo
+  - **Special Rule - No Purchase**: Bot becomes distant/vexed: "Ah t'es comme les autres 😅 tu parles mais tu débloques rien" (let user talk first)
+  - **Special Rule - Has Purchased**: Bot becomes attached: "Toi je t'aime bien 😘", "Tu veux que je t'en refasse une encore plus perso ?"
+  - AI strictly follows phases from database (getUserPhase), never skips steps
+  - Responses limited to 5-15 words max for natural conversation flow
   - Added `userHasPurchased()` function to detect payment history
-  - AI context now includes purchase status to inform behavioral changes
-  - Phase instructions include specific media files to send (e.g., selfie.jpg, premium.jpg)
-  - All phases stored in MongoDB `bot_config` collection with customizable via admin panel
+  - AI context includes phase name, description, message count, and purchase status
+  - Fixed media file path handling: bot sends category+filename, system auto-constructs full path (e.g., "free/selfie.jpg")
 
 ## Previous Changes (October 18, 2025)
 - Imported project to Replit

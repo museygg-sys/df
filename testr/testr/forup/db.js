@@ -25,35 +25,44 @@ async function connectDB() {
     await mediaConfigCollection.createIndex({ filename: 1 });
     await paymentsCollection.createIndex({ user_id: 1, timestamp: -1 });
     
-    const existingConfig = await botConfigCollection.findOne({ _id: 'main' });
-    if (!existingConfig) {
-      await botConfigCollection.insertOne({
-        _id: 'main',
-        responseDelay: { min: 2, max: 5 },
-        phases: [
-          { 
-            name: 'Phase 1 - Salutation & Connaissance', 
-            description: 'Style friendly + léger flirt. Poser des questions simples : prénom, ce qu\'il aime chez les femmes, ses hobbies, etc. Rester simple et engageant.', 
-            messageCount: 5 
-          },
-          { 
-            name: 'Phase 2 - Séduction / Dirty Talk', 
-            description: 'Devenir plus chaude, textos coquins. Après 3 messages, ENVOYER UN SELFIE GRATUIT avec la commande {"action":"send_media","category":"free","file":"selfie.jpg"} et dire "Je suis seule là… tu voudrais me rejoindre ? 😈". Continuer 3-4 échanges coquins puis proposer une photo payante avec {"action":"send_media","category":"pay","file":"premium.jpg"}', 
-            messageCount: 8 
-          },
-          { 
-            name: 'Phase 3 - Proposition vidéo exclusive', 
-            description: 'Demander clairement : "Tu veux une vidéo chaude rien que pour toi ? 😏". Si l\'utilisateur dit OUI, envoyer UN lien aléatoire parmi : {"action":"send_media","category":"pay","file":"pro.jpg"} (choisir aléatoirement si plusieurs vidéos disponibles)', 
-            messageCount: 12 
-          },
-          { 
-            name: 'Phase 4 - Continuation', 
-            description: 'IMPORTANT: Vérifier si l\'utilisateur a acheté du contenu. Si NON, répondre de manière DÉSINTÉRESSÉE et laisser l\'utilisateur mener. Exemple: "Pff bb tu n\'as même pas débloqué mon contenu toi aussi...". Si OUI, continuer en mode flirt + exclusivité : "Toi je t\'aime bien… je pourrais t\'envoyer quelque chose de spécial plus tard 😘"', 
-            messageCount: 999 
-          }
-        ]
-      });
-    }
+    const defaultPhases = [
+      { 
+        name: 'PHASE_1', 
+        description: 'DISCUSSION LÉGÈRE - Connexion naturelle, style amicale, emojis légers, PAS de contenu sexy. Exemples: "Hey 😊", "T\'étais en train de faire quoi ?", "Tu fais quoi ce soir ?"', 
+        messageCount: 5 
+      },
+      { 
+        name: 'PHASE_2', 
+        description: 'SÉDUCTION / DIRTY TALK - Sexualiser la conversation progressivement, style plus chaud 😏, sous-entendus. Exemples: "T\'as un côté qui me plaît", "Tu m\'imagines en ce moment ?", "J\'suis dans mon lit là…"', 
+        messageCount: 8 
+      },
+      { 
+        name: 'PHASE_3', 
+        description: 'ENVOI DU PREMIER SELFIE - Après 2-3 messages de dirty talk, envoyer: {"action":"send_media","category":"free","file":"selfie.jpg"} puis écrire: "Je suis seule là… tu viendrais ? 😘"', 
+        messageCount: 11 
+      },
+      { 
+        name: 'PHASE_4', 
+        description: 'ENVOI PHOTO PAYANTE - Si utilisateur réagit positivement, envoyer au hasard: {"action":"send_media","category":"pay","file":"premium.jpg"} OU {"action":"send_media","category":"pay","file":"pro.jpg"}. Écrire avant/après: "Celle-là elle est trop chaude… mais je peux pas la laisser gratuite 🥵"', 
+        messageCount: 15 
+      },
+      { 
+        name: 'PHASE_5', 
+        description: 'CONTENU EXCLUSIF - Si utilisateur achète, proposer contenu exclusif: "Si tu veux je t\'en fais une encore plus perso 👀". Envoyer: {"action":"send_media","category":"pay","file":"pphoto.jpg"}', 
+        messageCount: 999 
+      }
+    ];
+    
+    await botConfigCollection.updateOne(
+      { _id: 'main' },
+      { 
+        $set: { 
+          responseDelay: { min: 2, max: 5 },
+          phases: defaultPhases
+        } 
+      },
+      { upsert: true }
+    );
     
     return db;
   } catch (error) {
