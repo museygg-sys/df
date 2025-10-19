@@ -92,7 +92,20 @@ This starts:
 2. Web server on port 5000
 3. Telegram bot
 
-## Recent Changes (October 18, 2025)
+## Recent Changes (October 19, 2025)
+- **NEW**: Customized conversation phases with purchase-aware behavior:
+  - **Phase 1 - Salutation & Connaissance** (0-5 messages): Friendly + light flirting, ask simple questions
+  - **Phase 2 - Séduction / Dirty Talk** (6-8 messages): Flirty texts, send free selfie after 3 messages, propose paid photo at end
+  - **Phase 3 - Proposition vidéo exclusive** (9-12 messages): Ask if user wants exclusive video, send random paid content if yes
+  - **Phase 4 - Continuation** (13+ messages): Adaptive behavior based on purchase history:
+    - If user has NOT purchased: Respond disinterested, let user lead conversation
+    - If user HAS purchased: Continue flirty + exclusive mode, reward loyalty
+  - Added `userHasPurchased()` function to detect payment history
+  - AI context now includes purchase status to inform behavioral changes
+  - Phase instructions include specific media files to send (e.g., selfie.jpg, premium.jpg)
+  - All phases stored in MongoDB `bot_config` collection with customizable via admin panel
+
+## Previous Changes (October 18, 2025)
 - Imported project to Replit
 - Installed Node.js 20 and all dependencies
 - Added missing dependencies (express, cors, ejs, multer, etc.)
@@ -100,18 +113,17 @@ This starts:
 - Configured workflow to run on port 5000
 - Verified all secrets are properly configured
 - Both bot and web panel running successfully
-- **NEW**: Pinned messages now automatically pinned in user chats:
+- **Pinned messages** now automatically pinned in user chats:
   - Messages are **truly pinned** in Telegram chats (fixed at top of conversation)
   - Auto-pin when users do `/start`
   - Added "Send to all users" button in admin panel (/pinned)
   - New endpoint `/api/send-pinned-to-all` to broadcast and pin messages
   - Uses Telegram `pinChatMessage` API to pin messages in user chats
-- **NEW**: Advanced bot configuration system:
+- **Advanced bot configuration system**:
   - Added `/config` page in admin panel for bot behavior settings
   - **Response Delay**: Configurable min/max delay (seconds) before bot responds for realistic timing
   - **Conversation Phases**: Define multiple phases based on user message count
   - Each phase has: name, description/instructions, and max message count
   - AI automatically adapts behavior based on current phase
   - Phase context injected into AI prompt to prevent skipping conversation steps
-  - Default phases: introduction (0-5 msgs), engagement (6-10 msgs), premium (11+ msgs)
   - All settings stored in MongoDB `bot_config` collection
