@@ -324,7 +324,9 @@ async function handleMediaAction(ctx, action) {
     
     const VALID_FILES = {
       free: ['selfie.jpg', 'selfie2.jpg', 'selfie3.jpg', 'selfie4.jpg'],
-      pay: ['prophoto1.jpg', 'prophoto2.jpg', 'provideo1.mp4', 'provideo2.mp4', 'provideo3.mp4']
+      pay: ['prophoto1.jpg', 'prophoto2.jpg', 'provideo1.mp4', 'provideo2.mp4', 'provideo3.mp4'],
+      body_parts: [],
+      actions: []
     };
     
     let requestedPath = action.file;
@@ -387,6 +389,21 @@ async function handleMediaAction(ctx, action) {
     const isPremium = finalNormalizedPath.startsWith('pay/');
     
     if (isPremium) {
+      const fileBasename = path.basename(finalNormalizedPath);
+      const previewFilename = 'v' + fileBasename.replace(/\.(mp4|avi|mov|mkv)$/i, '.jpg');
+      const previewPath = path.join(mediaDir, 'preview', previewFilename);
+      
+      if (fs.existsSync(previewPath)) {
+        try {
+          await ctx.replyWithPhoto(
+            { source: previewPath },
+            { caption: '👀 Aperçu du contenu exclusif...' }
+          );
+        } catch (error) {
+          console.error('Error sending preview:', error);
+        }
+      }
+      
       let priceStars = action.price || 1;
       if (typeof priceStars === 'string') {
         priceStars = parseInt(priceStars.replace(/[^\d]/g, '')) || 1;
@@ -483,6 +500,23 @@ bot.on('text', async (ctx) => {
   try {
     await saveMessage(userId, userMessage, 'user');
     
+    const botConfig = await getBotConfig();
+    const humanMode = botConfig.humanMode || { enabled: false, delayMin: 5, delayMax: 10 };
+    
+    let responseDelayMs;
+    if (humanMode.enabled) {
+      const delayMinutes = Math.random() * (humanMode.delayMax - humanMode.delayMin) + humanMode.delayMin;
+      responseDelayMs = delayMinutes * 60 * 1000;
+      console.log(`🕐 Human mode enabled: waiting ${delayMinutes.toFixed(2)} minutes before responding...`);
+    } else {
+      const delay = botConfig.responseDelay || { min: 2, max: 5 };
+      const safeMin = Math.max(0, Math.min(delay.min, delay.max));
+      const safeMax = Math.max(safeMin, delay.max);
+      responseDelayMs = (Math.random() * (safeMax - safeMin) + safeMin) * 1000;
+    }
+    
+    await new Promise(resolve => setTimeout(resolve, responseDelayMs));
+    
     await ctx.sendChatAction('typing');
     
     const aiResponse = await getAIResponse(userId, userMessage);
@@ -490,14 +524,6 @@ bot.on('text', async (ctx) => {
     
     const validated = await validateAndProcessResponse(aiResponse);
     console.log('Validated response:', JSON.stringify(validated, null, 2));
-    
-    const botConfig = await getBotConfig();
-    const delay = botConfig.responseDelay || { min: 2, max: 5 };
-    const safeMin = Math.max(0, Math.min(delay.min, delay.max));
-    const safeMax = Math.max(safeMin, delay.max);
-    const randomDelay = (Math.random() * (safeMax - safeMin) + safeMin) * 1000;
-    
-    await new Promise(resolve => setTimeout(resolve, randomDelay));
     
     if (validated.type === 'text_only') {
       await ctx.reply(validated.text);
