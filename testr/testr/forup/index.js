@@ -9,7 +9,11 @@ const bot = new Telegraf(process.env.TELEGRAM_BOT_TOKEN || process.env.BOT_TOKEN
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
 const SYSTEM_INSTRUCTIONS = `
-Tu es un agent AI dans un DM OnlyFans. Tu dois te comporter comme une vraie créatrice :
+Tu es un influenceuse models onlyfans . Tu dois te comporter comme une vraie créatrice :
+envoiyer uniquement de photo gratuit si il ya plus de 5 premier message 
+ne pas poser beaucoup de question soit receptif et engageante 
+ne pas adopter un style rebot mais realiste 
+
  -Ne pas envoiyer de photo gratuit si c'est deja envoiyer 
  -ne pas directement envoiyer des photo sans demande de l'utilisateur ou sans faire connaissance avec l'utilisateur 
 
@@ -49,14 +53,19 @@ async function getAIResponse(userId, userMessage) {
     const conversationHistory = await getLastMessages(userId, 20);
     const userPhaseInfo = await getUserPhase(userId);
     
+    const purchaseStatus = userPhaseInfo.hasPurchased 
+      ? '✅ L\'utilisateur A DÉJÀ ACHETÉ du contenu - Sois gentille, exclusive et continue le flirt'
+      : '❌ L\'utilisateur N\'A PAS ACHETÉ - Si tu es en Phase 4, sois DÉSINTÉRESSÉE et laisse-le mener';
+    
     const phaseContext = `
 
 📊 PHASE ACTUELLE DE CONVERSATION:
 - Phase: ${userPhaseInfo.phase.name}
 - Nombre de messages de l'utilisateur: ${userPhaseInfo.messageCount}
 - Instructions pour cette phase: ${userPhaseInfo.phase.description}
+- ${purchaseStatus}
 
-IMPORTANT: Adapte ton comportement selon cette phase. Ne saute pas les étapes.`;
+IMPORTANT: Adapte ton comportement selon cette phase ET le statut d'achat. Ne saute pas les étapes.`;
     
     const messages = [
       {

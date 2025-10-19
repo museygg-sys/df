@@ -31,9 +31,26 @@ async function connectDB() {
         _id: 'main',
         responseDelay: { min: 2, max: 5 },
         phases: [
-          { name: 'introduction', description: 'Faire connaissance, poser des questions simples', messageCount: 5 },
-          { name: 'engagement', description: 'Créer de l\'intérêt, partager un peu de contenu gratuit', messageCount: 10 },
-          { name: 'premium', description: 'Proposer du contenu premium si l\'utilisateur est intéressé', messageCount: 999 }
+          { 
+            name: 'Phase 1 - Salutation & Connaissance', 
+            description: 'Style friendly + léger flirt. Poser des questions simples : prénom, ce qu\'il aime chez les femmes, ses hobbies, etc. Rester simple et engageant.', 
+            messageCount: 5 
+          },
+          { 
+            name: 'Phase 2 - Séduction / Dirty Talk', 
+            description: 'Devenir plus chaude, textos coquins. Après 3 messages, ENVOYER UN SELFIE GRATUIT avec la commande {"action":"send_media","category":"free","file":"selfie.jpg"} et dire "Je suis seule là… tu voudrais me rejoindre ? 😈". Continuer 3-4 échanges coquins puis proposer une photo payante avec {"action":"send_media","category":"pay","file":"premium.jpg"}', 
+            messageCount: 8 
+          },
+          { 
+            name: 'Phase 3 - Proposition vidéo exclusive', 
+            description: 'Demander clairement : "Tu veux une vidéo chaude rien que pour toi ? 😏". Si l\'utilisateur dit OUI, envoyer UN lien aléatoire parmi : {"action":"send_media","category":"pay","file":"pro.jpg"} (choisir aléatoirement si plusieurs vidéos disponibles)', 
+            messageCount: 12 
+          },
+          { 
+            name: 'Phase 4 - Continuation', 
+            description: 'IMPORTANT: Vérifier si l\'utilisateur a acheté du contenu. Si NON, répondre de manière DÉSINTÉRESSÉE et laisser l\'utilisateur mener. Exemple: "Pff bb tu n\'as même pas débloqué mon contenu toi aussi...". Si OUI, continuer en mode flirt + exclusivité : "Toi je t\'aime bien… je pourrais t\'envoyer quelque chose de spécial plus tard 😘"', 
+            messageCount: 999 
+          }
         ]
       });
     }
@@ -338,6 +355,18 @@ async function updateBotConfig(config) {
   }
 }
 
+async function userHasPurchased(userId) {
+  try {
+    const purchaseCount = await paymentsCollection.countDocuments({ 
+      user_id: userId
+    });
+    return purchaseCount > 0;
+  } catch (error) {
+    console.error('Error checking user purchases:', error);
+    return false;
+  }
+}
+
 async function getUserPhase(userId) {
   try {
     const messageCount = await messagesCollection.countDocuments({ 
@@ -356,10 +385,12 @@ async function getUserPhase(userId) {
       }
     }
     
-    return { phase: currentPhase, messageCount };
+    const hasPurchased = await userHasPurchased(userId);
+    
+    return { phase: currentPhase, messageCount, hasPurchased };
   } catch (error) {
     console.error('Error getting user phase:', error);
-    return { phase: { name: 'introduction', description: 'Faire connaissance' }, messageCount: 0 };
+    return { phase: { name: 'introduction', description: 'Faire connaissance' }, messageCount: 0, hasPurchased: false };
   }
 }
 
@@ -383,5 +414,6 @@ module.exports = {
   getBotConfig,
   updateBotConfig,
   getUserPhase,
+  userHasPurchased,
   closeDB
 };
