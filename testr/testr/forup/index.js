@@ -322,6 +322,11 @@ async function handleMediaAction(ctx, action) {
   try {
     const mediaDir = path.join(__dirname, 'media');
     
+    const VALID_FILES = {
+      free: ['selfie.jpg', 'selfie2.jpg', 'selfie3.jpg', 'selfie4.jpg'],
+      pay: ['prophoto1.jpg', 'prophoto2.jpg', 'provideo1.mp4', 'provideo2.mp4', 'provideo3.mp4']
+    };
+    
     let requestedPath = action.file;
     
     if (action.category && (action.category === 'free' || action.category === 'pay')) {
@@ -355,14 +360,31 @@ async function handleMediaAction(ctx, action) {
       return;
     }
     
+    let finalFilePath = filePath;
+    let finalNormalizedPath = normalizedRelativePath;
+    
     if (!fs.existsSync(filePath)) {
-      await ctx.reply(`❌ File not found: ${action.file}`);
-      return;
+      console.log(`⚠️ AI invented file: ${action.file}, replacing with valid file...`);
+      
+      const category = action.category || (normalizedRelativePath.startsWith('pay/') ? 'pay' : 'free');
+      const validFiles = VALID_FILES[category] || VALID_FILES.free;
+      const randomFile = validFiles[Math.floor(Math.random() * validFiles.length)];
+      
+      requestedPath = `${category}/${randomFile}`;
+      finalFilePath = path.join(mediaDir, requestedPath);
+      finalNormalizedPath = requestedPath;
+      
+      if (!fs.existsSync(finalFilePath)) {
+        await ctx.reply(`❌ File not found: ${randomFile}`);
+        return;
+      }
+      
+      console.log(`✅ Replaced with: ${randomFile}`);
     }
     
-    action.file = normalizedRelativePath;
+    action.file = finalNormalizedPath;
     
-    const isPremium = normalizedRelativePath.startsWith('pay/');
+    const isPremium = finalNormalizedPath.startsWith('pay/');
     
     if (isPremium) {
       let priceStars = action.price || 1;
@@ -377,7 +399,7 @@ async function handleMediaAction(ctx, action) {
         description: description,
         payload: JSON.stringify({
           userId: ctx.from.id,
-          file: normalizedRelativePath,
+          file: finalNormalizedPath,
           action: action.action,
           caption: action.caption || '',
           price: priceStars
@@ -391,35 +413,35 @@ async function handleMediaAction(ctx, action) {
       return;
     }
     
-    const extension = path.extname(filePath).toLowerCase();
+    const extension = path.extname(finalFilePath).toLowerCase();
     const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
     const videoExtensions = ['.mp4', '.avi', '.mov', '.mkv'];
     
     if (action.action === 'send_media') {
       if (imageExtensions.includes(extension)) {
         await ctx.replyWithPhoto(
-          { source: filePath },
+          { source: finalFilePath },
           { caption: action.caption || '' }
         );
       } else if (videoExtensions.includes(extension)) {
         await ctx.replyWithVideo(
-          { source: filePath },
+          { source: finalFilePath },
           { caption: action.caption || '' }
         );
       } else {
         await ctx.replyWithDocument(
-          { source: filePath },
+          { source: finalFilePath },
           { caption: action.caption || '' }
         );
       }
     } else if (action.action === 'send_photo') {
       await ctx.replyWithPhoto(
-        { source: filePath },
+        { source: finalFilePath },
         { caption: action.caption || '' }
       );
     } else if (action.action === 'send_document') {
       await ctx.replyWithDocument(
-        { source: filePath },
+        { source: finalFilePath },
         { caption: action.caption || '' }
       );
     }
