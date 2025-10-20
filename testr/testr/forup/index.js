@@ -2,7 +2,7 @@ require('dotenv').config();
 const { TelegramClient } = require('telegram');
 const { StringSession } = require('telegram/sessions');
 const { NewMessage } = require('telegram/events');
-const { connectDB, saveMessage, getLastMessages, savePayment, getPinnedMessage, getAllUsers, getBotConfig, getUserPhase, getMediaConfig, getUserbotConfig } = require('./db');
+const { connectDB, saveMessage, getLastMessages, savePayment, getPinnedMessage, getAllUsers, getBotConfig, getUserPhase, getMediaConfig, getUserbotConfig, createPaymentToken, cleanupExpiredTokens } = require('./db');
 const fs = require('fs');
 const path = require('path');
 const { Api } = require('telegram');
@@ -522,8 +522,18 @@ async function handleMediaAction(message, action) {
       
       console.log(`💰 Price for ${fileBasename}: ${priceStars} stars`);
       
+      const userId = message.senderId ? message.senderId.toString() : message.peerId.userId.toString();
+      const token = await createPaymentToken(userId, finalNormalizedPath, priceStars);
+      
+      const PAYMENT_BOT_USERNAME = process.env.TELEGRAM_PAYMENT_BOT_USERNAME || 'YourPaymentBot';
+      
       await message.reply({ 
-        message: `💰 Contenu premium (${priceStars} ⭐)\n\n⚠️ Le paiement par Telegram Stars n'est pas encore disponible en mode userbot.\n\nContacte-moi pour obtenir ce contenu !` 
+        message: `💰 **Contenu Premium** (${priceStars} ⭐)\n\n` +
+                 `🔒 Paiement sécurisé via Telegram Stars\n\n` +
+                 `Pour débloquer ce contenu, clique sur le bouton ci-dessous :\n\n` +
+                 `👉 [@${PAYMENT_BOT_USERNAME}](https://t.me/${PAYMENT_BOT_USERNAME}?start=pay_${token})\n\n` +
+                 `Une fois le paiement effectué, le contenu te sera envoyé instantanément ! 💕`,
+        parse_mode: 'Markdown'
       });
       return;
     }

@@ -454,6 +454,69 @@ async function getUserbotConfig() {
   }
 }
 
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// GESTION DES TOKENS DE PAIEMENT (pour bot hybride)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+async function createPaymentToken(userId, file, price, title = 'Contenu Premium', description = 'Accédez à ce contenu exclusif') {
+  try {
+    const token = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+    
+    const paymentRequest = {
+      token,
+      userId,
+      file,
+      price,
+      title,
+      description,
+      createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000) // 10 minutes
+    };
+    
+    await db.collection('payment_requests').insertOne(paymentRequest);
+    
+    return token;
+  } catch (error) {
+    console.error('Error creating payment token:', error);
+    throw error;
+  }
+}
+
+async function getPaymentRequest(token) {
+  try {
+    const request = await db.collection('payment_requests').findOne({ 
+      token,
+      expiresAt: { $gt: new Date() }
+    });
+    return request;
+  } catch (error) {
+    console.error('Error getting payment request:', error);
+    return null;
+  }
+}
+
+async function deletePaymentRequest(token) {
+  try {
+    await db.collection('payment_requests').deleteOne({ token });
+  } catch (error) {
+    console.error('Error deleting payment request:', error);
+  }
+}
+
+// Nettoyer les tokens expirés (à appeler périodiquement)
+async function cleanupExpiredTokens() {
+  try {
+    const result = await db.collection('payment_requests').deleteMany({
+      expiresAt: { $lt: new Date() }
+    });
+    if (result.deletedCount > 0) {
+      console.log(`🧹 Cleaned up ${result.deletedCount} expired payment tokens`);
+    }
+  } catch (error) {
+    console.error('Error cleaning up expired tokens:', error);
+  }
+}
+
 module.exports = {
   connectDB,
   saveMessage,
@@ -477,5 +540,9 @@ module.exports = {
   getUserbotConfig,
   getUserPhase,
   userHasPurchased,
+  createPaymentToken,
+  getPaymentRequest,
+  deletePaymentRequest,
+  cleanupExpiredTokens,
   closeDB
 };
