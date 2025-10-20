@@ -1,8 +1,8 @@
-# Telegram Bot with OpenRouter AI & Web Control Panel
+# Telegram Userbot with OpenRouter AI & Web Control Panel
 
 ## Overview
 
-This is an AI-powered Telegram bot that acts as an OnlyFans-style content creator agent. It uses OpenRouter AI for intelligent conversations, MongoDB for data persistence, and includes a comprehensive web-based admin control panel. The bot manages user conversations with context awareness, delivers free and premium media content, and integrates Telegram Stars for payments.
+This is an AI-powered Telegram **userbot** (automated user account) that acts as an OnlyFans-style content creator agent. It uses GramJS for Telegram MTProto API access, OpenRouter AI for intelligent conversations, MongoDB for data persistence, and includes a comprehensive web-based admin control panel. The userbot appears as a normal user account, manages conversations with context awareness, and delivers free/premium media content.
 
 ## User Preferences
 
@@ -126,10 +126,12 @@ Preferred communication style: Simple, everyday language.
 
 ### Third-Party Services
 
-**Telegram Bot API** (via Telegraf)
-- Bot framework: `telegraf` v4.16.3
-- Handles message routing, media sending, payment flows
-- Requires: `TELEGRAM_BOT_TOKEN` environment variable
+**Telegram MTProto API** (via GramJS)
+- Userbot framework: `telegram` (GramJS) - NodeJS/Browser MTProto API client
+- Full MTProto protocol implementation for user account automation
+- Handles message routing as normal user, media sending, reading receipts
+- Requires: API ID, API Hash, Session String, Phone Number (configured via web panel /userbot)
+- **No bot token needed** - uses real user account authentication
 
 **OpenRouter AI API**
 - AI model provider: OpenRouter (via fetch API)
@@ -165,12 +167,27 @@ Preferred communication style: Simple, everyday language.
 ### Environment Variables Required
 
 ```
-TELEGRAM_BOT_TOKEN - Telegram bot token from @BotFather
 OPENROUTER_API_KEY - OpenRouter AI API key from https://openrouter.ai/
 MONGO_URI - MongoDB connection string
 ADMIN_PASSWORD - Web panel admin password
-BOT_TOKEN - Alternative name for TELEGRAM_BOT_TOKEN
 ```
+
+### Userbot Configuration (via Web Panel /userbot)
+
+The following credentials are stored in MongoDB and managed through the web interface:
+
+```
+API_ID - Telegram API ID from https://my.telegram.org/auth
+API_HASH - Telegram API Hash from https://my.telegram.org/auth
+PHONE_NUMBER - User account phone number (international format with +)
+SESSION_STRING - Telegram session string (generated via session generator)
+```
+
+**⚠️ IMPORTANT SECURITY NOTES:**
+- Never share your session string - it gives full access to your Telegram account
+- Use a dedicated phone number/account for the userbot, not your personal account
+- Userbot automation may violate Telegram ToS - use at your own risk
+- Commercial use of userbots can result in account bans
 
 ### Static Assets
 

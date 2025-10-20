@@ -319,11 +319,12 @@ app.post('/api/send-mass-dm', requireAuth, tempUpload.fields([
   { name: 'invoiceContentFile', maxCount: 1 }
 ]), async (req, res) => {
   try {
+    return res.status(503).json({ 
+      error: 'Mass DM is temporarily disabled in userbot mode. Use the pinned message feature instead.' 
+    });
+    
     const { userIds, message, messageType, includeInvoice, invoiceTitle, invoiceDescription, invoicePrice, invoiceContentCaption } = req.body;
     const parsedUserIds = JSON.parse(userIds);
-    
-    const { Telegraf } = require('telegraf');
-    const bot = new Telegraf(process.env.TELEGRAM_BOT_TOKEN);
     
     let successCount = 0;
     let failCount = 0;
