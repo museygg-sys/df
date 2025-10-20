@@ -11,43 +11,15 @@ const input = require('input');
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// 🔐 CONFIGURATION TELEGRAM USERBOT - REMPLISSEZ VOS INFORMATIONS ICI
+// 🔐 CONFIGURATION TELEGRAM USERBOT - LES SECRETS SONT DANS LES VARIABLES D'ENVIRONNEMENT
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 const USERBOT_CONFIG = {
-  // 1️⃣ API_ID et API_HASH : Obtenez-les sur https://my.telegram.org/auth
-  //    - Connectez-vous avec votre numéro de téléphone
-  //    - Allez dans "API development tools"
-  //    - Créez une nouvelle application
-  //    - Copiez "App api_id" et "App api_hash"
-  
-  API_ID: 0,  // ⬅️ Remplacez 0 par votre API ID (nombre)
-  API_HASH: '', // ⬅️ Remplacez '' par votre API Hash (chaîne entre guillemets)
-  
-  // 2️⃣ PHONE_NUMBER : Votre numéro de téléphone au format international
-  //    Exemple: '+33612345678' ou '+15551234567'
-  
-  PHONE_NUMBER: '', // ⬅️ Remplacez '' par votre numéro (avec +)
-  
-  // 3️⃣ SESSION_STRING : Votre session Telegram (pour éviter de se reconnecter)
-  //    
-  //    PREMIÈRE CONNEXION (session vide) :
-  //    - Laissez SESSION_STRING vide : ''
-  //    - Démarrez le bot, il va vous demander un code de vérification
-  //    - Entrez le code reçu par SMS/Telegram
-  //    - Le bot affichera votre SESSION_STRING dans la console
-  //    - COPIEZ-COLLEZ cette session ici pour les prochains démarrages
-  //
-  //    CONNEXIONS SUIVANTES :
-  //    - Collez votre session entre les guillemets
-  //    - Le bot se connectera automatiquement sans code
-  
-  SESSION_STRING: '' // ⬅️ Collez votre session ici après la première connexion
+  API_ID: process.env.TELEGRAM_API_ID ? parseInt(process.env.TELEGRAM_API_ID) : 0,
+  API_HASH: process.env.TELEGRAM_API_HASH || '',
+  PHONE_NUMBER: process.env.TELEGRAM_PHONE_NUMBER || '',
+  SESSION_STRING: process.env.TELEGRAM_SESSION_STRING || ''
 };
-
-// ⚠️ SÉCURITÉ : Ne partagez JAMAIS ces informations !
-// La SESSION_STRING donne un accès COMPLET à votre compte Telegram.
-// Utilisez un compte dédié, pas votre compte personnel !
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
