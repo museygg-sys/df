@@ -14,6 +14,7 @@ const {
   saveMediaConfig,
   getAllMediaConfigs,
   deleteMediaConfig,
+  updateMediaPrice,
   savePinnedMessage,
   getPinnedMessage,
   getPaymentStats,
@@ -280,6 +281,32 @@ app.delete('/api/media/:category/:filename', requireAuth, async (req, res) => {
   } catch (error) {
     console.error('Error deleting media:', error);
     res.status(500).json({ error: 'Failed to delete media' });
+  }
+});
+
+app.patch('/api/media-price/:filename', requireAuth, async (req, res) => {
+  try {
+    const { filename } = req.params;
+    const { price } = req.body;
+    
+    if (!price || isNaN(price) || price < 1) {
+      return res.status(400).json({ error: 'Invalid price' });
+    }
+    
+    if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+      return res.status(400).json({ error: 'Invalid filename' });
+    }
+    
+    const updated = await updateMediaPrice(filename, parseInt(price));
+    
+    if (updated) {
+      res.json({ success: true, price: parseInt(price) });
+    } else {
+      res.status(404).json({ error: 'Media not found' });
+    }
+  } catch (error) {
+    console.error('Error updating media price:', error);
+    res.status(500).json({ error: 'Failed to update price' });
   }
 });
 
