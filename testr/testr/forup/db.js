@@ -246,10 +246,19 @@ async function updateMediaPrice(filename, price) {
   try {
     const result = await mediaConfigCollection.updateOne(
       { filename: filename },
-      { $set: { price: price } },
-      { upsert: false }
+      { 
+        $set: { 
+          price: price,
+          category: 'pay'
+        },
+        $setOnInsert: { 
+          filename: filename,
+          createdAt: new Date()
+        }
+      },
+      { upsert: true }
     );
-    return result.modifiedCount > 0;
+    return result.matchedCount > 0 || result.upsertedCount > 0;
   } catch (error) {
     console.error('Error updating media price:', error);
     throw error;

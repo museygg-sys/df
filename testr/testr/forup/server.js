@@ -289,20 +289,21 @@ app.patch('/api/media-price/:filename', requireAuth, async (req, res) => {
     const { filename } = req.params;
     const { price } = req.body;
     
-    if (!price || isNaN(price) || price < 1) {
-      return res.status(400).json({ error: 'Invalid price' });
+    const numPrice = Number(price);
+    if (!Number.isInteger(numPrice) || numPrice < 1 || numPrice > 100000) {
+      return res.status(400).json({ error: 'Invalid price (must be integer between 1 and 100000)' });
     }
     
     if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
       return res.status(400).json({ error: 'Invalid filename' });
     }
     
-    const updated = await updateMediaPrice(filename, parseInt(price));
+    const updated = await updateMediaPrice(filename, numPrice);
     
     if (updated) {
-      res.json({ success: true, price: parseInt(price) });
+      res.json({ success: true, price: numPrice });
     } else {
-      res.status(404).json({ error: 'Media not found' });
+      res.status(500).json({ error: 'Failed to update price' });
     }
   } catch (error) {
     console.error('Error updating media price:', error);
