@@ -23,22 +23,24 @@ Preferred communication style: Simple, everyday language.
 ### AI Conversation System
 
 **OpenRouter AI Integration with Context Management**
-- Uses OpenRouter API with `meta-llama/llama-3-70b-instruct` model
+- Uses OpenRouter API with `meta-llama/llama-3-70b-instruct` model (uncensored, high quality)
+- Persona: "Léa, 22 ans, influenceuse à Paris" - acts as real person, not AI
 - Maintains rolling 20-message conversation history per user
-- System prompt engineered to act as OnlyFans creator with specific behavioral rules
+- **Optimized prompt engineering**: Short SMS-style responses (3-10 words), natural French with light typos
 - Dual-format response handling: plain text for messages, JSON for media actions
 - **Timezone-aware responses**: Bot adapts behavior based on configurable GMT offset (default: GMT+1 for Paris)
 - **Time-since-last-message tracking**: Bot adjusts responses naturally based on conversation gaps (minutes/hours/days)
+- **Strict file validation**: Auto-replacement system prevents "file not found" errors by validating AI-suggested filenames
 
-**Design Decision**: The 20-message limit balances context quality with API payload size and cost. The dual-format response system (text vs JSON commands) allows the AI to both converse naturally and trigger programmatic actions like media delivery. Time awareness ensures realistic behavior (e.g., not saying "Bonne nuit" at 8am Paris time).
+**Design Decision**: The 20-message limit balances context quality with API payload size and cost. The dual-format response system (text vs JSON commands) allows the AI to both converse naturally and trigger programmatic actions like media delivery. Time awareness ensures realistic behavior (e.g., not saying "Bonne nuit" at 8am Paris time). Optimized prompt structure enforces short, natural responses like real SMS conversations.
 
 **Time-Aware Behavior Examples**:
-- Morning (6h-12h): "Coucou 😊", coffee/breakfast topics
-- Afternoon (12h-18h): "Ça va ?", daily activities
-- Evening (18h-23h): "Bonne soirée 😘", intimate conversations
-- Night (23h-6h): "T'arrives pas à dormir ?", very intimate
+- Morning (6h-12h): "Coucou bb 😊", coffee/breakfast topics
+- Afternoon (12h-18h): "Ça va ? 😊", daily activities
+- Evening (18h-23h): "Salut bébé 😘", intimate conversations
+- Night (23h-6h): "T'arrives pas à dormir ? 😏", very intimate
 
-**Pros**: Rich conversational context, flexible action system, realistic time-based interactions
+**Pros**: Rich conversational context, flexible action system, realistic time-based interactions, natural SMS-style communication, strict file validation
 **Cons**: Token usage scales with conversation length, requires careful prompt engineering
 
 ### Data Architecture
