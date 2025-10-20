@@ -527,13 +527,16 @@ async function handleMediaAction(message, action) {
       
       const PAYMENT_BOT_USERNAME = process.env.TELEGRAM_PAYMENT_BOT_USERNAME || 'YourPaymentBot';
       
+      const paymentUrl = `https://t.me/${PAYMENT_BOT_USERNAME}?start=pay_${token}`;
+      
       await message.reply({ 
         message: `💰 **Contenu Premium** (${priceStars} ⭐)\n\n` +
                  `🔒 Paiement sécurisé via Telegram Stars\n\n` +
-                 `Pour débloquer ce contenu, clique sur le bouton ci-dessous :\n\n` +
-                 `👉 [@${PAYMENT_BOT_USERNAME}](https://t.me/${PAYMENT_BOT_USERNAME}?start=pay_${token})\n\n` +
+                 `Clique sur le bouton ci-dessous pour débloquer ce contenu :\n\n` +
                  `Une fois le paiement effectué, le contenu te sera envoyé instantanément ! 💕`,
-        parse_mode: 'Markdown'
+        buttons: [
+          [{ text: `💳 Payer ${priceStars} ⭐ Stars`, url: paymentUrl }]
+        ]
       });
       return;
     }
