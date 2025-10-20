@@ -363,6 +363,78 @@ header h1 {
   transform: translateY(-2px);
 }
 
+.btn-edit {
+  background: #ffc107;
+  color: #333;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.2s;
+  font-size: 0.9em;
+  margin-top: 5px;
+}
+
+.btn-edit:hover {
+  transform: translateY(-2px);
+  background: #e0a800;
+}
+
+.btn-save {
+  background: #28a745;
+  color: white;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.2s;
+  font-size: 0.9em;
+}
+
+.btn-save:hover {
+  transform: translateY(-2px);
+  background: #218838;
+}
+
+.btn-cancel {
+  background: #6c757d;
+  color: white;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.2s;
+  font-size: 0.9em;
+  margin-left: 5px;
+}
+
+.btn-cancel:hover {
+  transform: translateY(-2px);
+  background: #5a6268;
+}
+
+.price-edit-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.price-edit-form {
+  display: none;
+  gap: 5px;
+  margin-bottom: 8px;
+  align-items: center;
+}
+
+.price-edit-form input {
+  flex: 1;
+  padding: 6px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+
 .media-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));

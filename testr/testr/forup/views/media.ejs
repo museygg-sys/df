@@ -81,9 +81,19 @@
               </div>
               <div class="media-info">
                 <p class="media-name"><%= file %></p>
-                <% if (config && config.price) { %>
-                  <p class="media-price">⭐ <%= config.price %> Stars</p>
-                <% } %>
+                <div class="price-edit-container">
+                  <% if (config && config.price) { %>
+                    <p class="media-price" id="price-display-<%= file %>">⭐ <%= config.price %> Stars</p>
+                  <% } else { %>
+                    <p class="media-price" id="price-display-<%= file %>">⭐ Prix non défini</p>
+                  <% } %>
+                  <button onclick="togglePriceEdit('<%= file %>', <%= config && config.price ? config.price : 0 %>)" class="btn-edit">✏️ Éditer</button>
+                </div>
+                <div id="price-edit-form-<%= file %>" style="display:none;" class="price-edit-form">
+                  <input type="number" id="price-input-<%= file %>" min="1" placeholder="Prix (Stars)" value="<%= config && config.price ? config.price : '' %>">
+                  <button onclick="updatePrice('<%= file %>')" class="btn-save">💾 Sauvegarder</button>
+                  <button onclick="togglePriceEdit('<%= file %>')" class="btn-cancel">❌ Annuler</button>
+                </div>
                 <button onclick="deleteMedia('pay', '<%= file %>')" class="btn-delete">🗑️ Supprimer</button>
               </div>
             </div>
@@ -149,6 +159,51 @@
         }
       } catch (error) {
         alert('Erreur lors de la suppression');
+      }
+    }
+
+    function togglePriceEdit(filename, currentPrice) {
+      const form = document.getElementById(`price-edit-form-${filename}`);
+      const display = document.getElementById(`price-display-${filename}`);
+      const container = display.parentElement;
+      
+      if (form.style.display === 'none') {
+        form.style.display = 'flex';
+        container.querySelector('.btn-edit').style.display = 'none';
+      } else {
+        form.style.display = 'none';
+        container.querySelector('.btn-edit').style.display = 'inline-block';
+      }
+    }
+
+    async function updatePrice(filename) {
+      const input = document.getElementById(`price-input-${filename}`);
+      const price = parseInt(input.value);
+      
+      if (!price || price < 1) {
+        alert('Veuillez entrer un prix valide (minimum 1 Star)');
+        return;
+      }
+      
+      try {
+        const response = await fetch(`/api/media-price/${filename}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ price: price })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+          location.reload();
+        } else {
+          alert('Erreur: ' + (result.error || 'Mise à jour échouée'));
+        }
+      } catch (error) {
+        alert('Erreur lors de la mise à jour du prix');
+        console.error(error);
       }
     }
   </script>
