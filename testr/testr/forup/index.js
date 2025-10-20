@@ -6,8 +6,50 @@ const { connectDB, saveMessage, getLastMessages, savePayment, getPinnedMessage, 
 const fs = require('fs');
 const path = require('path');
 const { Api } = require('telegram');
+const input = require('input');
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 🔐 CONFIGURATION TELEGRAM USERBOT - REMPLISSEZ VOS INFORMATIONS ICI
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+const USERBOT_CONFIG = {
+  // 1️⃣ API_ID et API_HASH : Obtenez-les sur https://my.telegram.org/auth
+  //    - Connectez-vous avec votre numéro de téléphone
+  //    - Allez dans "API development tools"
+  //    - Créez une nouvelle application
+  //    - Copiez "App api_id" et "App api_hash"
+  
+  API_ID: 0,  // ⬅️ Remplacez 0 par votre API ID (nombre)
+  API_HASH: '', // ⬅️ Remplacez '' par votre API Hash (chaîne entre guillemets)
+  
+  // 2️⃣ PHONE_NUMBER : Votre numéro de téléphone au format international
+  //    Exemple: '+33612345678' ou '+15551234567'
+  
+  PHONE_NUMBER: '', // ⬅️ Remplacez '' par votre numéro (avec +)
+  
+  // 3️⃣ SESSION_STRING : Votre session Telegram (pour éviter de se reconnecter)
+  //    
+  //    PREMIÈRE CONNEXION (session vide) :
+  //    - Laissez SESSION_STRING vide : ''
+  //    - Démarrez le bot, il va vous demander un code de vérification
+  //    - Entrez le code reçu par SMS/Telegram
+  //    - Le bot affichera votre SESSION_STRING dans la console
+  //    - COPIEZ-COLLEZ cette session ici pour les prochains démarrages
+  //
+  //    CONNEXIONS SUIVANTES :
+  //    - Collez votre session entre les guillemets
+  //    - Le bot se connectera automatiquement sans code
+  
+  SESSION_STRING: '' // ⬅️ Collez votre session ici après la première connexion
+};
+
+// ⚠️ SÉCURITÉ : Ne partagez JAMAIS ces informations !
+// La SESSION_STRING donne un accès COMPLET à votre compte Telegram.
+// Utilisez un compte dédié, pas votre compte personnel !
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 let client = null;
 let botReady = false;
@@ -528,17 +570,39 @@ async function initializeUserbot() {
   try {
     console.log('🔄 Initializing userbot...');
     
-    const userbotConfig = await getUserbotConfig();
-    
-    if (!userbotConfig.apiId || !userbotConfig.apiHash || !userbotConfig.sessionString) {
-      console.log('⚠️ Userbot configuration not found. Please configure it via the web panel (/userbot).');
-      console.log('💡 The bot will not start until you configure the userbot credentials.');
+    if (!USERBOT_CONFIG.API_ID || USERBOT_CONFIG.API_ID === 0) {
+      console.log('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+      console.log('⚠️  CONFIGURATION MANQUANTE');
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+      console.log('❌ Vous devez configurer vos identifiants Telegram !');
+      console.log('');
+      console.log('📝 Instructions :');
+      console.log('1. Allez sur https://my.telegram.org/auth');
+      console.log('2. Connectez-vous avec votre numéro de téléphone');
+      console.log('3. Allez dans "API development tools"');
+      console.log('4. Créez une nouvelle application');
+      console.log('5. Copiez "App api_id" et "App api_hash"');
+      console.log('');
+      console.log('✏️  Modifiez le fichier index.js et remplissez USERBOT_CONFIG en haut du fichier');
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
       return false;
     }
     
-    const apiId = parseInt(userbotConfig.apiId);
-    const apiHash = userbotConfig.apiHash;
-    const sessionString = userbotConfig.sessionString;
+    if (!USERBOT_CONFIG.API_HASH || USERBOT_CONFIG.API_HASH === '') {
+      console.log('❌ API_HASH manquant ! Modifiez USERBOT_CONFIG.API_HASH dans index.js');
+      return false;
+    }
+    
+    if (!USERBOT_CONFIG.PHONE_NUMBER || USERBOT_CONFIG.PHONE_NUMBER === '') {
+      console.log('❌ PHONE_NUMBER manquant ! Modifiez USERBOT_CONFIG.PHONE_NUMBER dans index.js');
+      console.log('   Format: "+33612345678" ou "+15551234567"');
+      return false;
+    }
+    
+    const apiId = parseInt(USERBOT_CONFIG.API_ID);
+    const apiHash = USERBOT_CONFIG.API_HASH;
+    const sessionString = USERBOT_CONFIG.SESSION_STRING || '';
+    const phoneNumber = USERBOT_CONFIG.PHONE_NUMBER;
     
     const stringSession = new StringSession(sessionString);
     
@@ -548,11 +612,36 @@ async function initializeUserbot() {
     });
     
     console.log('🔐 Connecting to Telegram as userbot...');
-    await client.connect();
+    
+    await client.start({
+      phoneNumber: async () => phoneNumber,
+      password: async () => await input.text('Entrez votre mot de passe 2FA (si activé) : '),
+      phoneCode: async () => await input.text('Entrez le code de vérification reçu par SMS/Telegram : '),
+      onError: (err) => console.error('Erreur de connexion:', err),
+    });
     
     const me = await client.getMe();
-    console.log(`✅ Userbot connected as: ${me.firstName} ${me.lastName || ''} (@${me.username || 'no username'})`);
-    console.log(`📱 Phone: ${me.phone || userbotConfig.phoneNumber}`);
+    console.log('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    console.log('✅ USERBOT CONNECTÉ AVEC SUCCÈS !');
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    console.log(`👤 Nom: ${me.firstName} ${me.lastName || ''}`);
+    console.log(`🆔 Username: @${me.username || 'aucun'}`);
+    console.log(`📱 Téléphone: ${me.phone || phoneNumber}`);
+    
+    if (!sessionString || sessionString === '') {
+      const newSessionString = client.session.save();
+      console.log('\n🔑 IMPORTANTE : Votre session string a été générée !');
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+      console.log('📋 COPIEZ cette session et collez-la dans USERBOT_CONFIG.SESSION_STRING');
+      console.log('   pour éviter de devoir entrer le code à chaque démarrage :');
+      console.log('');
+      console.log(`SESSION_STRING: '${newSessionString}'`);
+      console.log('');
+      console.log('⚠️  NE PARTAGEZ JAMAIS CETTE SESSION ! Elle donne accès total à votre compte !');
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    }
+    
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
     
     client.addEventHandler(async (event) => {
       try {
