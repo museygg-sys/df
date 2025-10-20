@@ -59,6 +59,7 @@ async function connectDB() {
         $set: { 
           responseDelay: { min: 2, max: 5 },
           humanMode: { enabled: false, delayMin: 5, delayMax: 10 },
+          gmtOffset: 1,
           phases: defaultPhases
         } 
       },

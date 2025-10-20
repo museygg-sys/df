@@ -85,6 +85,49 @@ async function getAIResponse(userId, userMessage) {
   try {
     const conversationHistory = await getLastMessages(userId, 20);
     const userPhaseInfo = await getUserPhase(userId);
+    const botConfig = await getBotConfig();
+    
+    const gmtOffset = botConfig.gmtOffset || 1;
+    const now = new Date();
+    const parisTime = new Date(now.getTime() + (gmtOffset * 60 * 60 * 1000));
+    const parisHour = parisTime.getUTCHours();
+    const parisMinute = parisTime.getUTCMinutes();
+    
+    const lastUserMessage = conversationHistory
+      .filter(msg => msg.from === 'user')
+      .sort((a, b) => b.timestamp - a.timestamp)[0];
+    
+    let timeSinceLastMessage = '';
+    if (lastUserMessage) {
+      const diffMs = now - new Date(lastUserMessage.timestamp);
+      const diffMinutes = Math.floor(diffMs / 60000);
+      const diffHours = Math.floor(diffMinutes / 60);
+      const diffDays = Math.floor(diffHours / 24);
+      
+      if (diffDays > 0) {
+        timeSinceLastMessage = `⏰ Dernier message de l'utilisateur : il y a ${diffDays} jour${diffDays > 1 ? 's' : ''} - Réagis de manière naturelle (ex: "Ça fait longtemps 😊")`;
+      } else if (diffHours > 0) {
+        timeSinceLastMessage = `⏰ Dernier message de l'utilisateur : il y a ${diffHours} heure${diffHours > 1 ? 's' : ''} - Adapte ton message (ex: "T'étais où ? 😏")`;
+      } else if (diffMinutes > 10) {
+        timeSinceLastMessage = `⏰ Dernier message de l'utilisateur : il y a ${diffMinutes} minutes - Continue naturellement`;
+      } else {
+        timeSinceLastMessage = `⏰ Dernier message de l'utilisateur : à l'instant - Réponds rapidement`;
+      }
+    }
+    
+    const timeContext = `
+🕒 HEURE ACTUELLE À PARIS: ${parisHour}h${parisMinute.toString().padStart(2, '0')}
+
+IMPORTANT - CONTEXTE TEMPOREL:
+${timeSinceLastMessage}
+
+COMPORTEMENT SELON L'HEURE:
+- Matin (6h-12h): "Coucou 😊", "J'ai bien dormi", parle de café, petit-déj
+- Après-midi (12h-18h): "Ça va ?", "Je viens de manger", parle de journée
+- Soir (18h-23h): "Bonne soirée 😘", "Je me détends", plus intime
+- Nuit (23h-6h): "T'arrives pas à dormir ?", "Je suis dans mon lit...", très intime
+
+⛔ NE DIS JAMAIS "Bonne nuit" si c'est le matin ! Adapte-toi à l'heure réelle à Paris.`;
     
     const purchaseStatus = userPhaseInfo.hasPurchased 
       ? '✅ L\'utilisateur A DÉJÀ ACHETÉ du contenu - Sois gentille, exclusive et continue le flirt'
@@ -103,7 +146,7 @@ IMPORTANT: Adapte ton comportement selon cette phase ET le statut d'achat. Ne sa
     const messages = [
       {
         role: 'system',
-        content: SYSTEM_INSTRUCTIONS + phaseContext
+        content: SYSTEM_INSTRUCTIONS + timeContext + phaseContext
       }
     ];
     

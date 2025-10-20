@@ -23,14 +23,22 @@ Preferred communication style: Simple, everyday language.
 ### AI Conversation System
 
 **OpenRouter AI Integration with Context Management**
-- Uses OpenRouter API with `cognitivecomputations/dolphin-mistral-24b-venice-edition:free` model
+- Uses OpenRouter API with `meta-llama/llama-3-70b-instruct` model
 - Maintains rolling 20-message conversation history per user
 - System prompt engineered to act as OnlyFans creator with specific behavioral rules
 - Dual-format response handling: plain text for messages, JSON for media actions
+- **Timezone-aware responses**: Bot adapts behavior based on configurable GMT offset (default: GMT+1 for Paris)
+- **Time-since-last-message tracking**: Bot adjusts responses naturally based on conversation gaps (minutes/hours/days)
 
-**Design Decision**: The 20-message limit balances context quality with API payload size and cost. The dual-format response system (text vs JSON commands) allows the AI to both converse naturally and trigger programmatic actions like media delivery.
+**Design Decision**: The 20-message limit balances context quality with API payload size and cost. The dual-format response system (text vs JSON commands) allows the AI to both converse naturally and trigger programmatic actions like media delivery. Time awareness ensures realistic behavior (e.g., not saying "Bonne nuit" at 8am Paris time).
 
-**Pros**: Rich conversational context, flexible action system
+**Time-Aware Behavior Examples**:
+- Morning (6h-12h): "Coucou 😊", coffee/breakfast topics
+- Afternoon (12h-18h): "Ça va ?", daily activities
+- Evening (18h-23h): "Bonne soirée 😘", intimate conversations
+- Night (23h-6h): "T'arrives pas à dormir ?", very intimate
+
+**Pros**: Rich conversational context, flexible action system, realistic time-based interactions
 **Cons**: Token usage scales with conversation length, requires careful prompt engineering
 
 ### Data Architecture
@@ -40,7 +48,11 @@ Preferred communication style: Simple, everyday language.
 2. `media_config` - Media file metadata and pricing
 3. `pinned_messages` - Bot-wide announcements
 4. `payments` - Telegram Stars payment records
-5. `bot_config` - Bot behavior configuration (response delays, conversation phases)
+5. `bot_config` - Bot behavior configuration (response delays, conversation phases, timezone settings, human mode)
+   - `responseDelay`: {min, max} seconds for bot response simulation
+   - `humanMode`: {enabled, delayMin, delayMax} for 5-10 minute realistic delays
+   - `gmtOffset`: Timezone offset for location-aware responses (default: 1 for Paris GMT+1)
+   - `phases`: Array of conversation phases with descriptions and message count thresholds
 
 **Phase-Based User Journey (5 Phases)**
 - **PHASE_1** (messages 1-5): Discussion légère - Natural connection, friendly style, NO sexy content

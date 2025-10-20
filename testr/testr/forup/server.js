@@ -475,7 +475,7 @@ app.get('/config', requireAuth, async (req, res) => {
 
 app.post('/api/bot-config', requireAuth, async (req, res) => {
   try {
-    const { responseDelay, humanMode, phases } = req.body;
+    const { responseDelay, humanMode, gmtOffset, phases } = req.body;
     
     if (!responseDelay || !phases || !Array.isArray(phases)) {
       return res.status(400).json({ error: 'Invalid configuration data' });
@@ -523,7 +523,7 @@ app.post('/api/bot-config', requireAuth, async (req, res) => {
       }
     }
     
-    await updateBotConfig({ responseDelay, humanMode, phases });
+    await updateBotConfig({ responseDelay, humanMode, gmtOffset: gmtOffset || 1, phases });
     res.json({ success: true });
   } catch (error) {
     console.error('Error updating bot config:', error);
