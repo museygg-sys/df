@@ -129,9 +129,9 @@ IMPORTANT: Adapte ton comportement selon cette phase ET le statut d'achat. Ne sa
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: 'meta-llama/llama-3.1-70b-instruct',
+        model: 'sao10k/l3.1-70b-euryale-v2.2',
         messages: messages,
-        temperature: 0.8,
+        temperature: 0.85,
         max_tokens: 1024
       })
     });
