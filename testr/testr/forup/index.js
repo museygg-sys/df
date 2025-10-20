@@ -1,11 +1,16 @@
 require('dotenv').config();
-const { Telegraf } = require('telegraf');
-const { connectDB, saveMessage, getLastMessages, savePayment, getPinnedMessage, getAllUsers, getBotConfig, getUserPhase, getMediaConfig } = require('./db');
+const { TelegramClient } = require('telegram');
+const { StringSession } = require('telegram/sessions');
+const { NewMessage } = require('telegram/events');
+const { connectDB, saveMessage, getLastMessages, savePayment, getPinnedMessage, getAllUsers, getBotConfig, getUserPhase, getMediaConfig, getUserbotConfig } = require('./db');
 const fs = require('fs');
 const path = require('path');
+const { Api } = require('telegram');
 
-const bot = new Telegraf(process.env.TELEGRAM_BOT_TOKEN || process.env.BOT_TOKEN);
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
+
+let client = null;
+let botReady = false;
 
 const SYSTEM_INSTRUCTIONS = `
 Tu es Léa, 22 ans, influenceuse française vivant à Paris. Tu es VRAIE, pas une IA. Tu parles naturellement comme une vraie fille de ton âge.
@@ -114,8 +119,6 @@ Message :
 4. PHASE : Suis STRICTEMENT la phase selon le nombre de messages
 5. IDENTITÉ : Tu es Léa, 22 ans, Paris. Pas une IA.
 `;
-
-
 
 async function getAIResponse(userId, userMessage) {
   try {
@@ -237,7 +240,8 @@ ${purchaseStatus}
 async function validateAndProcessResponse(rawResponse) {
   try {
     const validationPrompt = `Tu es un validateur de réponses. Tu reçois une réponse brute qui peut contenir du texte et/ou un objet JSON avec une action.
- vefie d'abord si la reponse respecte le contexte et les regles de l'agent ai et suis la logique SYSTEM_INSTRUCTIONS 
+Tu es uniquement responsable de reformater la réponse.
+
 Ta tâche est d'analyser cette réponse et de la reformater proprement selon ces règles :
 
 1. Si la réponse contient UNIQUEMENT du texte (pas de JSON), renvoie exactement :
@@ -280,48 +284,47 @@ ${rawResponse}`;
       },
       body: JSON.stringify({
         model: 'meta-llama/llama-3-70b-instruct',
-        messages: [
-          {
-            role: 'user',
-            content: validationPrompt
-          }
-        ],
-        temperature: 0.1,
-        max_tokens: 2048
+        messages: [{ role: 'user', content: validationPrompt }],
+        temperature: 0.3,
+        max_tokens: 512
       })
     });
-    
+
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error('OpenRouter validation API error:', response.status, errorText);
-      throw new Error(`OpenRouter validation API error: ${response.status}`);
+      console.error('Validation API error:', response.status);
+      const extracted = extractActionFromText(rawResponse);
+      if (extracted) {
+        return {
+          type: extracted.textBefore || extracted.textAfter ? 'text_and_action' : 'action_only',
+          textBefore: extracted.textBefore,
+          action: extracted.json,
+          textAfter: extracted.textAfter
+        };
+      }
+      return { type: 'text_only', text: rawResponse };
     }
+
+    const completion = await response.json();
+    const validatedText = completion.choices[0]?.message?.content || '{}';
     
-    const validation = await response.json();
-    const validatedResponse = validation.choices[0]?.message?.content || '';
-    console.log('Validation response:', validatedResponse);
-    
-    const jsonMatch = validatedResponse.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      const parsed = JSON.parse(jsonMatch[0]);
-      return parsed;
-    }
-    
-    return {
-      type: 'text_only',
-      text: rawResponse
-    };
-    
+    const parsed = JSON.parse(validatedText);
+    return parsed;
   } catch (error) {
     console.error('Validation error:', error);
-    return {
-      type: 'text_only',
-      text: rawResponse
-    };
+    const extracted = extractActionFromText(rawResponse);
+    if (extracted) {
+      return {
+        type: extracted.textBefore || extracted.textAfter ? 'text_and_action' : 'action_only',
+        textBefore: extracted.textBefore,
+        action: extracted.json,
+        textAfter: extracted.textAfter
+      };
+    }
+    return { type: 'text_only', text: rawResponse };
   }
 }
 
-function extractJSON(str) {
+function extractActionFromText(str) {
   const trimmed = str.trim();
   
   if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
@@ -406,7 +409,7 @@ function extractJSON(str) {
   return null;
 }
 
-async function handleMediaAction(ctx, action) {
+async function handleMediaAction(event, action) {
   try {
     const mediaDir = path.join(__dirname, 'media');
     
@@ -428,7 +431,7 @@ async function handleMediaAction(ctx, action) {
     requestedPath = path.normalize(requestedPath);
     
     if (requestedPath.includes('..') || path.isAbsolute(requestedPath)) {
-      await ctx.reply('❌ Invalid file path.');
+      await client.sendMessage(event.peerId, { message: '❌ Invalid file path.' });
       return;
     }
     
@@ -439,14 +442,14 @@ async function handleMediaAction(ctx, action) {
     const relativePath = path.relative(resolvedMediaDir, resolvedPath);
     
     if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
-      await ctx.reply('❌ Access denied: file outside media directory.');
+      await client.sendMessage(event.peerId, { message: '❌ Access denied: file outside media directory.' });
       return;
     }
     
     const normalizedRelativePath = relativePath.split(path.sep).join('/');
     
     if (!normalizedRelativePath.startsWith('free/') && !normalizedRelativePath.startsWith('pay/')) {
-      await ctx.reply('❌ Access denied: file must be in free/ or pay/ directory.');
+      await client.sendMessage(event.peerId, { message: '❌ Access denied: file must be in free/ or pay/ directory.' });
       return;
     }
     
@@ -465,7 +468,7 @@ async function handleMediaAction(ctx, action) {
       finalNormalizedPath = requestedPath;
       
       if (!fs.existsSync(finalFilePath)) {
-        await ctx.reply(`❌ File not found: ${randomFile}`);
+        await client.sendMessage(event.peerId, { message: `❌ File not found: ${randomFile}` });
         return;
       }
       
@@ -483,10 +486,10 @@ async function handleMediaAction(ctx, action) {
       
       if (fs.existsSync(previewPath)) {
         try {
-          await ctx.replyWithPhoto(
-            { source: previewPath },
-            { caption: '👀 Aperçu du contenu exclusif...' }
-          );
+          await client.sendFile(event.peerId, {
+            file: previewPath,
+            caption: '👀 Aperçu du contenu exclusif...'
+          });
         } catch (error) {
           console.error('Error sending preview:', error);
         }
@@ -505,379 +508,191 @@ async function handleMediaAction(ctx, action) {
       
       console.log(`💰 Price for ${fileBasename}: ${priceStars} stars`);
       
-      const title = action.title || 'Contenu Premium';
-      const description = action.description || 'Accédez à ce contenu exclusif';
-      
-      const invoiceData = {
-        title: title,
-        description: description,
-        payload: JSON.stringify({
-          userId: ctx.from.id,
-          file: finalNormalizedPath,
-          action: action.action,
-          caption: action.caption || '',
-          price: priceStars
-        }),
-        provider_token: '',
-        currency: 'XTR',
-        prices: [{ label: title, amount: priceStars }]
-      };
-      
-      await ctx.replyWithInvoice(invoiceData);
+      await client.sendMessage(event.peerId, { 
+        message: `💰 Contenu premium (${priceStars} ⭐)\n\n⚠️ Le paiement par Telegram Stars n'est pas encore disponible en mode userbot.\n\nContacte-moi pour obtenir ce contenu !` 
+      });
       return;
     }
     
-    const extension = path.extname(finalFilePath).toLowerCase();
-    const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
-    const videoExtensions = ['.mp4', '.avi', '.mov', '.mkv'];
-    
-    if (action.action === 'send_media') {
-      if (imageExtensions.includes(extension)) {
-        await ctx.replyWithPhoto(
-          { source: finalFilePath },
-          { caption: action.caption || '' }
-        );
-      } else if (videoExtensions.includes(extension)) {
-        await ctx.replyWithVideo(
-          { source: finalFilePath },
-          { caption: action.caption || '' }
-        );
-      } else {
-        await ctx.replyWithDocument(
-          { source: finalFilePath },
-          { caption: action.caption || '' }
-        );
-      }
-    } else if (action.action === 'send_photo') {
-      await ctx.replyWithPhoto(
-        { source: finalFilePath },
-        { caption: action.caption || '' }
-      );
-    } else if (action.action === 'send_document') {
-      await ctx.replyWithDocument(
-        { source: finalFilePath },
-        { caption: action.caption || '' }
-      );
-    }
+    await client.sendFile(event.peerId, {
+      file: finalFilePath,
+      caption: action.caption || ''
+    });
   } catch (error) {
     console.error('Error handling media action:', error);
-    await ctx.reply('❌ Error processing media request.');
+    await client.sendMessage(event.peerId, { message: '❌ Error processing media request.' });
   }
 }
 
-bot.start(async (ctx) => {
-  const welcomeMessage = `👋 Welcome to the AI Bot!
-
-I'm powered by OpenRouter AI and I can:
-- Have intelligent conversations with you
-- Send you media files
-- Remember our conversation history
-
-Just send me a message to get started!`;
-  
-  await ctx.reply(welcomeMessage);
-  
-  const pinnedMessage = await getPinnedMessage();
-  if (pinnedMessage && pinnedMessage.message) {
-    const sentMessage = await ctx.reply(pinnedMessage.message);
-    try {
-      await ctx.telegram.pinChatMessage(ctx.chat.id, sentMessage.message_id, { disable_notification: false });
-    } catch (error) {
-      console.error('Error pinning message:', error.message);
-    }
-  }
-});
-
-bot.on('text', async (ctx) => {
-  const userId = ctx.from.id.toString();
-  const userMessage = ctx.message.text;
-  
-  if (userMessage.startsWith('/')) return;
-  
+async function initializeUserbot() {
   try {
-    await saveMessage(userId, userMessage, 'user');
+    console.log('🔄 Initializing userbot...');
     
-    const botConfig = await getBotConfig();
-    const humanMode = botConfig.humanMode || { enabled: false, delayMin: 5, delayMax: 10 };
+    const userbotConfig = await getUserbotConfig();
     
-    let responseDelayMs;
-    if (humanMode.enabled) {
-      const delayMinutes = Math.random() * (humanMode.delayMax - humanMode.delayMin) + humanMode.delayMin;
-      responseDelayMs = delayMinutes * 60 * 1000;
-      console.log(`🕐 Human mode enabled: waiting ${delayMinutes.toFixed(2)} minutes before responding...`);
-    } else {
-      const delay = botConfig.responseDelay || { min: 2, max: 5 };
-      const safeMin = Math.max(0, Math.min(delay.min, delay.max));
-      const safeMax = Math.max(safeMin, delay.max);
-      responseDelayMs = (Math.random() * (safeMax - safeMin) + safeMin) * 1000;
+    if (!userbotConfig.apiId || !userbotConfig.apiHash || !userbotConfig.sessionString) {
+      console.log('⚠️ Userbot configuration not found. Please configure it via the web panel (/userbot).');
+      console.log('💡 The bot will not start until you configure the userbot credentials.');
+      return false;
     }
     
-    await new Promise(resolve => setTimeout(resolve, responseDelayMs));
+    const apiId = parseInt(userbotConfig.apiId);
+    const apiHash = userbotConfig.apiHash;
+    const sessionString = userbotConfig.sessionString;
     
-    await ctx.sendChatAction('typing');
+    const stringSession = new StringSession(sessionString);
     
-    const aiResponse = await getAIResponse(userId, userMessage);
-    console.log('Raw AI response:', aiResponse);
-    
-    const validated = await validateAndProcessResponse(aiResponse);
-    console.log('Validated response:', JSON.stringify(validated, null, 2));
-    
-    if (validated.type === 'text_only') {
-      await ctx.reply(validated.text);
-      await saveMessage(userId, aiResponse, 'ai');
-    } 
-    else if (validated.type === 'action_only') {
-      await handleMediaAction(ctx, validated.action);
-      await saveMessage(userId, aiResponse, 'ai');
-    } 
-    else if (validated.type === 'text_and_action') {
-      if (validated.textBefore) {
-        await ctx.reply(validated.textBefore);
-      }
-      
-      await handleMediaAction(ctx, validated.action);
-      
-      if (validated.textAfter) {
-        await ctx.reply(validated.textAfter);
-      }
-      
-      await saveMessage(userId, aiResponse, 'ai');
-    }
-    else {
-      await ctx.reply(aiResponse);
-      await saveMessage(userId, aiResponse, 'ai');
-    }
-    
-  } catch (error) {
-    console.error('Error processing message:', error);
-    await ctx.reply('❌ Sorry, an error occurred. Please try again.');
-  }
-});
-
-bot.on('pre_checkout_query', async (ctx) => {
-  try {
-    const payloadData = JSON.parse(ctx.preCheckoutQuery.invoice_payload);
-    
-    if (payloadData.massInvoice) {
-      const invoiceContentDir = path.join(__dirname, 'invoice_content');
-      const contentFilePath = path.join(invoiceContentDir, payloadData.contentFile);
-      
-      if (!fs.existsSync(contentFilePath)) {
-        await ctx.answerPreCheckoutQuery(false, 'Le contenu n\'est plus disponible.');
-        return;
-      }
-      
-      await ctx.answerPreCheckoutQuery(true);
-      return;
-    }
-    
-    const mediaDir = path.join(__dirname, 'media');
-    const requestedPath = path.normalize(payloadData.file);
-    
-    if (requestedPath.includes('..') || path.isAbsolute(requestedPath)) {
-      await ctx.answerPreCheckoutQuery(false, 'Chemin de fichier invalide.');
-      return;
-    }
-    
-    const filePath = path.join(mediaDir, requestedPath);
-    const resolvedPath = path.resolve(filePath);
-    const resolvedMediaDir = path.resolve(mediaDir);
-    
-    const relativePath = path.relative(resolvedMediaDir, resolvedPath);
-    
-    if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
-      await ctx.answerPreCheckoutQuery(false, 'Accès refusé au fichier.');
-      return;
-    }
-    
-    if (!fs.existsSync(filePath)) {
-      await ctx.answerPreCheckoutQuery(false, 'Le fichier demandé n\'existe plus.');
-      return;
-    }
-    
-    const normalizedRelativePath = relativePath.split(path.sep).join('/');
-    if (!normalizedRelativePath.startsWith('pay/')) {
-      await ctx.answerPreCheckoutQuery(false, 'Ce fichier n\'est pas un contenu premium.');
-      return;
-    }
-    
-    await ctx.answerPreCheckoutQuery(true);
-  } catch (error) {
-    console.error('Pre-checkout error:', error);
-    await ctx.answerPreCheckoutQuery(false, 'Une erreur est survenue lors de la vérification du paiement.');
-  }
-});
-
-bot.on('successful_payment', async (ctx) => {
-  try {
-    const payment = ctx.message.successful_payment;
-    const payloadData = JSON.parse(payment.invoice_payload);
-    
-    await ctx.reply(`✅ Paiement réussi! Merci pour votre achat de ${payment.total_amount} ⭐ Stars`);
-    
-    if (payloadData.massInvoice) {
-      const invoiceContentDir = path.join(__dirname, 'invoice_content');
-      const contentFilePath = path.join(invoiceContentDir, payloadData.contentFile);
-      
-      if (!fs.existsSync(contentFilePath)) {
-        await ctx.reply('❌ Le contenu n\'est plus disponible. Veuillez contacter le support pour un remboursement.');
-        console.error(`Mass invoice content file not found: ${payloadData.contentFile}`);
-        return;
-      }
-      
-      await savePayment(ctx.from.id.toString(), `mass_invoice:${payloadData.contentFile}`, payment.total_amount);
-      
-      const extension = path.extname(contentFilePath).toLowerCase();
-      const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
-      const videoExtensions = ['.mp4', '.avi', '.mov', '.mkv'];
-      
-      if (imageExtensions.includes(extension)) {
-        await ctx.replyWithPhoto(
-          { source: contentFilePath },
-          { caption: payloadData.contentCaption || '🎉 Voici votre contenu premium!' }
-        );
-      } else if (videoExtensions.includes(extension)) {
-        await ctx.replyWithVideo(
-          { source: contentFilePath },
-          { caption: payloadData.contentCaption || '🎉 Voici votre contenu premium!' }
-        );
-      } else {
-        await ctx.replyWithDocument(
-          { source: contentFilePath },
-          { caption: payloadData.contentCaption || '🎉 Voici votre contenu premium!' }
-        );
-      }
-      
-      console.log(`Mass invoice payment successful: User ${ctx.from.id}, File ${payloadData.contentFile}, Amount ${payment.total_amount} stars`);
-      return;
-    }
-    
-    const mediaDir = path.join(__dirname, 'media');
-    const requestedPath = path.normalize(payloadData.file);
-    
-    if (requestedPath.includes('..') || path.isAbsolute(requestedPath)) {
-      await ctx.reply('❌ Paiement reçu mais le fichier demandé est invalide. Veuillez contacter le support.');
-      console.error(`Invalid file path in payment: ${payloadData.file}`);
-      return;
-    }
-    
-    const filePath = path.join(mediaDir, requestedPath);
-    const resolvedPath = path.resolve(filePath);
-    const resolvedMediaDir = path.resolve(mediaDir);
-    
-    const relativePath = path.relative(resolvedMediaDir, resolvedPath);
-    
-    if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
-      await ctx.reply('❌ Paiement reçu mais accès au fichier refusé. Veuillez contacter le support.');
-      console.error(`File outside media directory: ${payloadData.file}`);
-      return;
-    }
-    
-    if (!fs.existsSync(filePath)) {
-      await ctx.reply('❌ Paiement reçu mais le fichier n\'est plus disponible. Veuillez contacter le support pour un remboursement.');
-      console.error(`File not found for payment: ${payloadData.file}`);
-      return;
-    }
-    
-    await savePayment(ctx.from.id.toString(), payloadData.file, payment.total_amount);
-    
-    const extension = path.extname(filePath).toLowerCase();
-    const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
-    const videoExtensions = ['.mp4', '.avi', '.mov', '.mkv'];
-    
-    if (payloadData.action === 'send_media') {
-      if (imageExtensions.includes(extension)) {
-        await ctx.replyWithPhoto(
-          { source: filePath },
-          { caption: payloadData.caption || '🎉 Voici votre contenu premium!' }
-        );
-      } else if (videoExtensions.includes(extension)) {
-        await ctx.replyWithVideo(
-          { source: filePath },
-          { caption: payloadData.caption || '🎉 Voici votre contenu premium!' }
-        );
-      } else {
-        await ctx.replyWithDocument(
-          { source: filePath },
-          { caption: payloadData.caption || '🎉 Voici votre contenu premium!' }
-        );
-      }
-    } else if (payloadData.action === 'send_photo') {
-      await ctx.replyWithPhoto(
-        { source: filePath },
-        { caption: payloadData.caption || '🎉 Voici votre contenu premium!' }
-      );
-    } else if (payloadData.action === 'send_document') {
-      await ctx.replyWithDocument(
-        { source: filePath },
-        { caption: payloadData.caption || '🎉 Voici votre contenu premium!' }
-      );
-    }
-    
-    console.log(`Payment successful: User ${payloadData.userId}, File ${payloadData.file}, Amount ${payment.total_amount} stars`);
-  } catch (error) {
-    console.error('Error handling successful payment:', error);
-    await ctx.reply('❌ Une erreur est survenue lors de la livraison de votre contenu. Veuillez contacter le support.');
-  }
-});
-
-async function startBot() {
-  try {
-    bot.launch().then(() => {
-      console.log('🤖 Bot is running!');
+    client = new TelegramClient(stringSession, apiId, apiHash, {
+      connectionRetries: 5,
+      useWSS: false
     });
     
-    process.once('SIGINT', () => {
-      bot.stop('SIGINT');
-      process.exit(0);
-    });
-    process.once('SIGTERM', () => {
-      bot.stop('SIGTERM');
-      process.exit(0);
-    });
+    console.log('🔐 Connecting to Telegram as userbot...');
+    await client.connect();
     
+    const me = await client.getMe();
+    console.log(`✅ Userbot connected as: ${me.firstName} ${me.lastName || ''} (@${me.username || 'no username'})`);
+    console.log(`📱 Phone: ${me.phone || userbotConfig.phoneNumber}`);
+    
+    client.addEventHandler(async (event) => {
+      try {
+        const message = event.message;
+        
+        if (!message || !message.message) return;
+        
+        if (message.out) return;
+        
+        if (message.message.startsWith('/')) return;
+        
+        const userId = message.peerId.userId ? message.peerId.userId.toString() : message.senderId.toString();
+        const userMessage = message.message;
+        
+        console.log(`📨 Message from ${userId}: ${userMessage}`);
+        
+        await saveMessage(userId, userMessage, 'user');
+        
+        const botConfig = await getBotConfig();
+        const humanMode = botConfig.humanMode || { enabled: false, delayMin: 5, delayMax: 10 };
+        
+        let responseDelayMs;
+        if (humanMode.enabled) {
+          const delayMinutes = Math.random() * (humanMode.delayMax - humanMode.delayMin) + humanMode.delayMin;
+          responseDelayMs = delayMinutes * 60 * 1000;
+          console.log(`🕐 Human mode enabled: waiting ${delayMinutes.toFixed(2)} minutes before responding...`);
+        } else {
+          const delay = botConfig.responseDelay || { min: 2, max: 5 };
+          const safeMin = Math.max(0, Math.min(delay.min, delay.max));
+          const safeMax = Math.max(safeMin, delay.max);
+          responseDelayMs = (Math.random() * (safeMax - safeMin) + safeMin) * 1000;
+        }
+        
+        await new Promise(resolve => setTimeout(resolve, responseDelayMs));
+        
+        await client.sendReadAcknowledge(message.peerId, {
+          maxId: message.id
+        });
+        
+        const aiResponse = await getAIResponse(userId, userMessage);
+        console.log('Raw AI response:', aiResponse);
+        
+        const validated = await validateAndProcessResponse(aiResponse);
+        console.log('Validated response:', JSON.stringify(validated, null, 2));
+        
+        if (validated.type === 'text_only') {
+          await client.sendMessage(event.peerId, { message: validated.text });
+          await saveMessage(userId, aiResponse, 'ai');
+        } 
+        else if (validated.type === 'action_only') {
+          await handleMediaAction(event, validated.action);
+          await saveMessage(userId, aiResponse, 'ai');
+        } 
+        else if (validated.type === 'text_and_action') {
+          if (validated.textBefore) {
+            await client.sendMessage(event.peerId, { message: validated.textBefore });
+          }
+          
+          await handleMediaAction(event, validated.action);
+          
+          if (validated.textAfter) {
+            await client.sendMessage(event.peerId, { message: validated.textAfter });
+          }
+          
+          await saveMessage(userId, aiResponse, 'ai');
+        }
+        else {
+          await client.sendMessage(event.peerId, { message: aiResponse });
+          await saveMessage(userId, aiResponse, 'ai');
+        }
+        
+      } catch (error) {
+        console.error('Error processing message:', error);
+        try {
+          await client.sendMessage(event.peerId, { message: '❌ Sorry, an error occurred. Please try again.' });
+        } catch (sendError) {
+          console.error('Error sending error message:', sendError);
+        }
+      }
+    }, new NewMessage({ incoming: true }));
+    
+    console.log('👂 Listening for messages...');
+    botReady = true;
+    return true;
   } catch (error) {
-    console.error('Failed to start bot:', error);
-    process.exit(1);
+    console.error('❌ Failed to initialize userbot:', error);
+    console.error('💡 Make sure you have configured valid userbot credentials in the web panel (/userbot)');
+    return false;
   }
 }
 
-if (require.main === module) {
-  (async () => {
-    await connectDB();
-    await startBot();
-  })();
-}
-
-async function sendPinnedMessageToAll(message) {
+async function sendPinnedMessageToAll(messageText) {
+  if (!botReady || !client) {
+    throw new Error('Userbot not ready');
+  }
+  
   try {
     const users = await getAllUsers();
     let successCount = 0;
-    let errorCount = 0;
+    let failCount = 0;
     
     for (const user of users) {
       try {
-        const sentMessage = await bot.telegram.sendMessage(user.userId, message);
-        
-        try {
-          await bot.telegram.pinChatMessage(user.userId, sentMessage.message_id, { disable_notification: false });
-        } catch (pinError) {
-          console.error(`Failed to pin message for user ${user.userId}:`, pinError.message);
-        }
-        
+        await client.sendMessage(user.userId, { message: messageText });
         successCount++;
-        await new Promise(resolve => setTimeout(resolve, 50));
+        await new Promise(resolve => setTimeout(resolve, 500));
       } catch (error) {
-        console.error(`Failed to send to user ${user.userId}:`, error.message);
-        errorCount++;
+        console.error(`Failed to send message to ${user.userId}:`, error);
+        failCount++;
       }
     }
     
-    return { successCount, errorCount, totalUsers: users.length };
+    return {
+      totalUsers: users.length,
+      successCount,
+      failCount
+    };
   } catch (error) {
-    console.error('Error sending pinned message to all users:', error);
+    console.error('Error sending pinned message to all:', error);
     throw error;
   }
 }
 
-module.exports = { startBot, bot, sendPinnedMessageToAll };
+async function startBot() {
+  try {
+    await connectDB();
+    console.log('✅ MongoDB connected');
+    
+    const initialized = await initializeUserbot();
+    
+    if (initialized) {
+      console.log('✅ Telegram userbot started');
+    } else {
+      console.log('⚠️ Userbot not configured. Waiting for configuration...');
+      console.log('📝 Please visit the web panel and configure your Telegram userbot credentials at /userbot');
+    }
+  } catch (error) {
+    console.error('❌ Error starting bot:', error);
+    process.exit(1);
+  }
+}
+
+module.exports = { startBot, sendPinnedMessageToAll };
