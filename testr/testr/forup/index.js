@@ -1,6 +1,6 @@
 require('dotenv').config();
 const { Telegraf } = require('telegraf');
-const { connectDB, saveMessage, getLastMessages, savePayment, getPinnedMessage, getAllUsers, getBotConfig, getUserPhase } = require('./db');
+const { connectDB, saveMessage, getLastMessages, savePayment, getPinnedMessage, getAllUsers, getBotConfig, getUserPhase, getMediaConfig } = require('./db');
 const fs = require('fs');
 const path = require('path');
 
@@ -451,10 +451,19 @@ async function handleMediaAction(ctx, action) {
         }
       }
       
-      let priceStars = action.price || 1;
-      if (typeof priceStars === 'string') {
-        priceStars = parseInt(priceStars.replace(/[^\d]/g, '')) || 1;
+      const mediaConfig = await getMediaConfig(fileBasename);
+      let priceStars = 250;
+      
+      if (mediaConfig && mediaConfig.price) {
+        priceStars = mediaConfig.price;
+      } else if (action.price) {
+        priceStars = typeof action.price === 'string' 
+          ? parseInt(action.price.replace(/[^\d]/g, '')) || 250
+          : action.price;
       }
+      
+      console.log(`💰 Price for ${fileBasename}: ${priceStars} stars`);
+      
       const title = action.title || 'Contenu Premium';
       const description = action.description || 'Accédez à ce contenu exclusif';
       
