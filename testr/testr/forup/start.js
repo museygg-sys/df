@@ -10,11 +10,12 @@ async function startServices() {
     require('./server');
     console.log('✅ Web server started');
     
-    // Démarrer les 2 bots en parallèle
-    await Promise.all([
-      startBot(),
-      startPaymentBot()
-    ]);
+    // Démarrer les bots séquentiellement pour mieux voir les erreurs
+    console.log('\n🚀 Starting payment bot...');
+    await startPaymentBot();
+    
+    console.log('\n🚀 Starting userbot...');
+    await startBot();
     
     console.log('\n✅ All services started!');
     console.log('📱 Userbot: Gère les conversations naturelles');
@@ -22,6 +23,7 @@ async function startServices() {
     
   } catch (error) {
     console.error('❌ Failed to start services:', error);
+    console.error('Error details:', error.stack);
     process.exit(1);
   }
 }

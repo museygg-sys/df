@@ -12,13 +12,22 @@ Preferred communication style: Simple, everyday language.
 
 ### Core Application Structure
 
-**Multi-Service Architecture**
-- Three independent services started via a single entry point (`start.js`)
-- **Telegram Bot Service** (`index.js`): Handles user interactions and AI conversations
+**Hybrid Multi-Service Architecture**
+- Four independent services started via a single entry point (`start.js`)
+- **Userbot Service** (`index.js`): GramJS-based user account for natural conversations and AI interactions
+- **Payment Bot Service** (`payment-bot.js`): Telegraf-based official bot for Telegram Stars payments
 - **Web Server Service** (`server.js`): Express-based admin panel on port 5000
-- **Database Service** (`db.js`): Centralized MongoDB operations
+- **Database Service** (`db.js`): Centralized MongoDB operations + inter-bot communication
 
-**Rationale**: Separating concerns allows independent scaling and maintenance of bot logic, web interface, and data layer. The unified entry point simplifies deployment while maintaining modularity.
+**Hybrid Payment Architecture** (Date: October 2025)
+- **Why Hybrid**: Userbots cannot directly handle Telegram Stars payments (API limitation)
+- **Solution**: Dual-bot system where userbot handles conversations, payment bot handles transactions
+- **Communication**: MongoDB `payment_requests` collection with 30-min expiring tokens
+- **Flow**: Userbot creates payment request → Sends deep link to payment bot → User pays → Payment bot delivers content
+- **Health Monitoring**: 4-stage health check (8 seconds) ensures payment bot is responsive before marking ready
+- **Fail-Safe**: process.exit(1) on polling failure triggers automatic restart via Replit supervisor
+
+**Rationale**: Separating concerns allows independent scaling and maintenance. The hybrid architecture solves the userbot payment limitation while maintaining natural conversation flow. MongoDB-based token system provides secure, time-limited payment authorization.
 
 ### AI Conversation System
 
@@ -49,8 +58,15 @@ Preferred communication style: Simple, everyday language.
 1. `messages` - User conversation history (indexed on user_id + timestamp)
 2. `media_config` - Media file metadata and pricing
 3. `pinned_messages` - Bot-wide announcements
-4. `payments` - Telegram Stars payment records
-5. `bot_config` - Bot behavior configuration (response delays, conversation phases, timezone settings, human mode)
+4. `payments` - Telegram Stars payment records (tracks successful purchases)
+5. `payment_requests` - **NEW**: Temporary payment tokens for hybrid bot communication
+   - `token`: Unique random ID for payment authorization
+   - `userId`: Telegram user ID
+   - `file`: Path to premium content (e.g., "pay/provideo3.mp4")
+   - `price`: Price in Telegram Stars
+   - `createdAt`: Auto-expires after 30 minutes (TTL index)
+   - Auto-cleanup every 5 minutes via `cleanupExpiredTokens()`
+6. `bot_config` - Bot behavior configuration (response delays, conversation phases, timezone settings, human mode)
    - `responseDelay`: {min, max} seconds for bot response simulation
    - `humanMode`: {enabled, delayMin, delayMax} for 5-10 minute realistic delays
    - `gmtOffset`: Timezone offset for location-aware responses (default: 1 for Paris GMT+1)

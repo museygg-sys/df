@@ -162,7 +162,7 @@ bot.on('successful_payment', async (ctx) => {
     // Nettoyer le token
     await deletePaymentRequest(payloadData.token);
     
-    console.log(`📦 Contenu envoyé à ${ctx.from.id} : ${paymentData.file}`);
+    console.log(`📦 Contenu envoyé à ${ctx.from.id} : ${payloadData.file}`);
   } catch (error) {
     console.error('Error processing successful payment:', error);
     await ctx.reply('❌ Une erreur est survenue. Votre paiement a été reçu, contactez le support.');
@@ -176,17 +176,64 @@ setInterval(async () => {
 
 async function startPaymentBot() {
   try {
+    console.log('🔧 Connecting payment bot to MongoDB...');
     await connectDB();
     console.log('✅ Payment bot connected to MongoDB');
     
-    await bot.launch();
-    console.log('✅ Payment bot started');
-    
+    // Test token first
+    console.log('🔧 Testing bot token...');
     const botInfo = await bot.telegram.getMe();
-    console.log(`💳 Payment bot username: @${botInfo.username}`);
+    console.log(`✅ Bot token valid: @${botInfo.username}`);
+    
+    // Lancer le bot en arrière-plan et capturer les erreurs
+    console.log('🔧 Launching Telegraf bot...');
+    let botReady = false;
+    let launchFailed = false;
+    
+    bot.launch({ dropPendingUpdates: true })
+      .then(() => {
+        console.log('✅ Telegraf long polling connected');
+        botReady = true;
+      })
+      .catch(err => {
+        console.error('❌ Payment bot launch failed:', err.message);
+        launchFailed = true;
+        if (!botReady) {
+          console.error('💀 CRITICAL: Payment bot failed to start!');
+          process.exit(1);
+        } else {
+          console.error('💀 Payment bot polling stopped! Restarting...');
+          process.exit(1);
+        }
+      });
+    
+    // Attendre et vérifier la santé du bot plusieurs fois sur 8 secondes
+    console.log('🔧 Waiting for bot to be ready...');
+    for (let i = 0; i < 4; i++) {
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      if (launchFailed) {
+        throw new Error('Payment bot launch failed during startup');
+      }
+      
+      // Vérifier que le bot répond toujours
+      try {
+        await bot.telegram.getMe();
+        console.log(`✅ Health check ${i+1}/4 passed`);
+      } catch (healthError) {
+        throw new Error(`Payment bot health check failed: ${healthError.message}`);
+      }
+    }
+    
+    console.log(`💳 Payment bot @${botInfo.username} is ready and healthy!`);
+    console.log('✅ Payment bot fully started!');
+    
+    botReady = true;
+    return bot;
   } catch (error) {
-    console.error('❌ Error starting payment bot:', error);
-    process.exit(1);
+    console.error('❌ Error starting payment bot:', error.message);
+    console.error('Error stack:', error.stack);
+    throw error;
   }
 }
 
