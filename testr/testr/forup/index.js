@@ -426,7 +426,6 @@ function extractActionFromText(str) {
 async function handleMediaAction(message, action) {
   try {
     const userId = message.peerId.userId ? message.peerId.userId.toString() : message.senderId.toString();
-    const peerId = message.peerId;
     const mediaDir = path.join(__dirname, 'media');
     
     const VALID_FILES = {
@@ -447,7 +446,7 @@ async function handleMediaAction(message, action) {
     requestedPath = path.normalize(requestedPath);
     
     if (requestedPath.includes('..') || path.isAbsolute(requestedPath)) {
-      await client.sendMessage(peerId, { message: '❌ Invalid file path.' });
+      await message.reply({ message: '❌ Invalid file path.' });
       return;
     }
     
@@ -458,14 +457,14 @@ async function handleMediaAction(message, action) {
     const relativePath = path.relative(resolvedMediaDir, resolvedPath);
     
     if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
-      await client.sendMessage(peerId, { message: '❌ Access denied: file outside media directory.' });
+      await message.reply({ message: '❌ Access denied: file outside media directory.' });
       return;
     }
     
     const normalizedRelativePath = relativePath.split(path.sep).join('/');
     
     if (!normalizedRelativePath.startsWith('free/') && !normalizedRelativePath.startsWith('pay/')) {
-      await client.sendMessage(peerId, { message: '❌ Access denied: file must be in free/ or pay/ directory.' });
+      await message.reply({ message: '❌ Access denied: file must be in free/ or pay/ directory.' });
       return;
     }
     
@@ -484,7 +483,7 @@ async function handleMediaAction(message, action) {
       finalNormalizedPath = requestedPath;
       
       if (!fs.existsSync(finalFilePath)) {
-        await client.sendMessage(peerId, { message: `❌ File not found: ${randomFile}` });
+        await message.reply({ message: `❌ File not found: ${randomFile}` });
         return;
       }
       
@@ -502,7 +501,7 @@ async function handleMediaAction(message, action) {
       
       if (fs.existsSync(previewPath)) {
         try {
-          await client.sendMessage(peerId, {
+          await message.reply({
             file: previewPath,
             message: '👀 Aperçu du contenu exclusif...'
           });
@@ -530,7 +529,7 @@ async function handleMediaAction(message, action) {
       
       const paymentUrl = `https://t.me/${PAYMENT_BOT_USERNAME}?start=pay_${token}`;
       
-      await client.sendMessage(peerId, { 
+      await message.reply({ 
         message: `💰 **Contenu Premium** (${priceStars} ⭐)\n\n` +
                  `🔒 Paiement sécurisé via Telegram Stars\n\n` +
                  `👉 **CLIQUE ICI POUR PAYER :**\n` +
@@ -540,13 +539,13 @@ async function handleMediaAction(message, action) {
       return;
     }
     
-    await client.sendMessage(peerId, {
+    await message.reply({
       file: finalFilePath,
       message: action.caption || ''
     });
   } catch (error) {
     console.error('Error handling media action:', error);
-    await client.sendMessage(message.peerId, { message: '❌ Error processing media request.' });
+    await message.reply({ message: '❌ Error processing media request.' });
   }
 }
 
@@ -668,7 +667,7 @@ async function initializeUserbot() {
         console.log('Validated response:', JSON.stringify(validated, null, 2));
         
         if (validated.type === 'text_only') {
-          await client.sendMessage(message.peerId, { message: validated.text });
+          await message.reply({ message: validated.text });
           await saveMessage(userId, aiResponse, 'ai');
         } 
         else if (validated.type === 'action_only') {
@@ -677,19 +676,19 @@ async function initializeUserbot() {
         } 
         else if (validated.type === 'text_and_action') {
           if (validated.textBefore) {
-            await client.sendMessage(message.peerId, { message: validated.textBefore });
+            await message.reply({ message: validated.textBefore });
           }
           
           await handleMediaAction(message, validated.action);
           
           if (validated.textAfter) {
-            await client.sendMessage(message.peerId, { message: validated.textAfter });
+            await message.reply({ message: validated.textAfter });
           }
           
           await saveMessage(userId, aiResponse, 'ai');
         }
         else {
-          await client.sendMessage(message.peerId, { message: aiResponse });
+          await message.reply({ message: aiResponse });
           await saveMessage(userId, aiResponse, 'ai');
         }
         
@@ -697,7 +696,7 @@ async function initializeUserbot() {
         console.error('Error processing message:', error);
         try {
           if (event.message) {
-            await client.sendMessage(event.message.peerId, { message: '❌ Sorry, an error occurred. Please try again.' });
+            await event.message.reply({ message: '❌ Sorry, an error occurred. Please try again.' });
           }
         } catch (sendError) {
           console.error('Error sending error message:', sendError);
