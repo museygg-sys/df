@@ -60,7 +60,13 @@ async function connectDB() {
           responseDelay: { min: 2, max: 5 },
           humanMode: { enabled: false, delayMin: 5, delayMax: 10 },
           gmtOffset: 1,
-          phases: defaultPhases
+          phases: defaultPhases,
+          userbot: {
+            apiId: '',
+            apiHash: '',
+            phoneNumber: '',
+            sessionString: ''
+          }
         } 
       },
       { upsert: true }
@@ -405,6 +411,49 @@ async function getUserPhase(userId) {
   }
 }
 
+async function updateUserbotConfig(config) {
+  try {
+    await botConfigCollection.updateOne(
+      { _id: 'main' },
+      { 
+        $set: { 
+          userbot: {
+            apiId: config.apiId,
+            apiHash: config.apiHash,
+            phoneNumber: config.phoneNumber,
+            sessionString: config.sessionString
+          }
+        } 
+      },
+      { upsert: true }
+    );
+    return true;
+  } catch (error) {
+    console.error('Error updating userbot config:', error);
+    throw error;
+  }
+}
+
+async function getUserbotConfig() {
+  try {
+    const config = await botConfigCollection.findOne({ _id: 'main' });
+    return config?.userbot || {
+      apiId: '',
+      apiHash: '',
+      phoneNumber: '',
+      sessionString: ''
+    };
+  } catch (error) {
+    console.error('Error getting userbot config:', error);
+    return {
+      apiId: '',
+      apiHash: '',
+      phoneNumber: '',
+      sessionString: ''
+    };
+  }
+}
+
 module.exports = {
   connectDB,
   saveMessage,
@@ -424,6 +473,8 @@ module.exports = {
   getPaymentStats,
   getBotConfig,
   updateBotConfig,
+  updateUserbotConfig,
+  getUserbotConfig,
   getUserPhase,
   userHasPurchased,
   closeDB

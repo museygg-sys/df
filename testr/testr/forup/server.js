@@ -18,7 +18,9 @@ const {
   getPinnedMessage,
   getPaymentStats,
   getBotConfig,
-  updateBotConfig
+  updateBotConfig,
+  getUserbotConfig,
+  updateUserbotConfig
 } = require('./db');
 
 const ALLOWED_CATEGORIES = ['free', 'pay'];
@@ -460,6 +462,32 @@ app.get('/api/payment-stats', requireAuth, async (req, res) => {
   } catch (error) {
     console.error('Error fetching payment stats:', error);
     res.status(500).json({ error: 'Failed to fetch payment stats' });
+  }
+});
+
+app.get('/userbot', requireAuth, async (req, res) => {
+  try {
+    const config = await getUserbotConfig();
+    res.render('userbot', { config });
+  } catch (error) {
+    console.error('Error loading userbot page:', error);
+    res.status(500).send('Error loading userbot page');
+  }
+});
+
+app.post('/api/userbot-config', requireAuth, async (req, res) => {
+  try {
+    const { apiId, apiHash, phoneNumber, sessionString } = req.body;
+    
+    if (!apiId || !apiHash || !phoneNumber || !sessionString) {
+      return res.status(400).json({ success: false, error: 'Tous les champs sont obligatoires' });
+    }
+    
+    await updateUserbotConfig({ apiId, apiHash, phoneNumber, sessionString });
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error saving userbot config:', error);
+    res.status(500).json({ success: false, error: 'Failed to save userbot config' });
   }
 });
 
