@@ -532,11 +532,9 @@ async function handleMediaAction(message, action) {
       await message.reply({ 
         message: `💰 **Contenu Premium** (${priceStars} ⭐)\n\n` +
                  `🔒 Paiement sécurisé via Telegram Stars\n\n` +
-                 `Clique sur le bouton ci-dessous pour débloquer ce contenu :\n\n` +
-                 `Une fois le paiement effectué, le contenu te sera envoyé instantanément ! 💕`,
-        buttons: [
-          [{ text: `💳 Payer ${priceStars} ⭐ Stars`, url: paymentUrl }]
-        ]
+                 `👉 **CLIQUE ICI POUR PAYER :**\n` +
+                 `${paymentUrl}\n\n` +
+                 `Une fois le paiement effectué, le contenu te sera envoyé instantanément ! 💕`
       });
       return;
     }
