@@ -242,6 +242,20 @@ async function deleteMediaConfig(filename) {
   }
 }
 
+async function updateMediaPrice(filename, price) {
+  try {
+    const result = await mediaConfigCollection.updateOne(
+      { filename: filename },
+      { $set: { price: price } },
+      { upsert: false }
+    );
+    return result.modifiedCount > 0;
+  } catch (error) {
+    console.error('Error updating media price:', error);
+    throw error;
+  }
+}
+
 async function savePinnedMessage(message) {
   try {
     const doc = {
@@ -530,6 +544,7 @@ module.exports = {
   getMediaConfig,
   getAllMediaConfigs,
   deleteMediaConfig,
+  updateMediaPrice,
   savePinnedMessage,
   getPinnedMessage,
   savePayment,
