@@ -423,17 +423,35 @@ function extractActionFromText(str) {
   return null;
 }
 
+function getValidFiles() {
+  const mediaDir = path.join(__dirname, 'media');
+  const validFiles = {
+    free: [],
+    pay: [],
+    body_parts: [],
+    actions: []
+  };
+  
+  const freePath = path.join(mediaDir, 'free');
+  const payPath = path.join(mediaDir, 'pay');
+  
+  if (fs.existsSync(freePath)) {
+    validFiles.free = fs.readdirSync(freePath).filter(f => !f.startsWith('.'));
+  }
+  
+  if (fs.existsSync(payPath)) {
+    validFiles.pay = fs.readdirSync(payPath).filter(f => !f.startsWith('.'));
+  }
+  
+  return validFiles;
+}
+
 async function handleMediaAction(message, action) {
   try {
     const userId = message.peerId.userId ? message.peerId.userId.toString() : message.senderId.toString();
     const mediaDir = path.join(__dirname, 'media');
     
-    const VALID_FILES = {
-      free: ['selfie.jpg', 'selfie2.jpg', 'selfie3.jpg', 'selfie4.jpg'],
-      pay: ['prophoto1.jpg', 'prophoto2.jpg', 'provideo1.mp4', 'provideo2.mp4', 'provideo3.mp4'],
-      body_parts: [],
-      actions: []
-    };
+    const VALID_FILES = getValidFiles();
     
     let requestedPath = action.file;
     
