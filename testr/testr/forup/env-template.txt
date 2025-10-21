@@ -1,0 +1,50 @@
+# ============================================
+# COPIE CE TEMPLATE DANS RAILWAY
+# ============================================
+# Instructions : 
+# 1. Remplace chaque valeur "REMPLACER_..." par ta vraie valeur
+# 2. Va sur Railway → Variables → RAW Editor
+# 3. Colle tout ce fichier
+# 4. Clique "Deploy"
+
+# ============================================
+# TELEGRAM USERBOT
+# ============================================
+TELEGRAM_API_ID=REMPLACER_PAR_TON_API_ID
+TELEGRAM_API_HASH=REMPLACER_PAR_TON_API_HASH
+TELEGRAM_PHONE_NUMBER=REMPLACER_PAR_TON_NUMERO
+TELEGRAM_SESSION_STRING=REMPLACER_PAR_TA_SESSION_STRING
+
+# ============================================
+# PAYMENT BOT
+# ============================================
+TELEGRAM_PAYMENT_BOT_TOKEN=REMPLACER_PAR_TON_BOT_TOKEN
+TELEGRAM_PAYMENT_BOT_USERNAME=REMPLACER_PAR_TON_BOT_USERNAME
+
+# ============================================
+# DATABASE (MongoDB)
+# ============================================
+# Si tu utilises MongoDB Railway, utilise :
+MONGO_URI=${{MongoDB.MONGO_URI}}
+
+# Si tu utilises MongoDB Atlas externe, remplace par ta connection string :
+# MONGO_URI=mongodb+srv://user:password@cluster.mongodb.net/dbname
+
+# ============================================
+# AI API
+# ============================================
+OPENROUTER_API_KEY=REMPLACER_PAR_TON_OPENROUTER_KEY
+
+# Optionnel (si tu utilises Groq aussi)
+GROQ_API_KEY=REMPLACER_PAR_TON_GROQ_KEY
+
+# ============================================
+# ADMIN PANEL
+# ============================================
+ADMIN_PASSWORD=REMPLACER_PAR_TON_MOT_DE_PASSE
+
+# ============================================
+# NOTE IMPORTANTE
+# ============================================
+# NE JAMAIS COMMITTER CE FICHIER AVEC DE VRAIES VALEURS !
+# Railway gère le PORT automatiquement, pas besoin de le définir
