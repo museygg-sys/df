@@ -222,6 +222,7 @@ app.post('/api/upload-media', requireAuth, upload.single('file'), async (req, re
   try {
     const category = req.body.category || 'free';
     const price = req.body.price ? parseInt(req.body.price) : null;
+    const customFilename = req.body.custom_filename ? req.body.custom_filename.trim() : null;
     
     if (!ALLOWED_CATEGORIES.includes(category)) {
       if (req.file) fs.unlinkSync(req.file.path);
@@ -232,16 +233,40 @@ app.post('/api/upload-media', requireAuth, upload.single('file'), async (req, re
       return res.status(400).json({ error: 'No file uploaded' });
     }
     
+    let finalFilename = req.file.filename;
+    
+    if (customFilename) {
+      const sanitizedCustomName = customFilename.replace(/[^a-zA-Z0-9.-]/g, '_');
+      
+      if (!sanitizedCustomName.includes('.')) {
+        if (req.file) fs.unlinkSync(req.file.path);
+        return res.status(400).json({ error: 'Nom de fichier doit contenir une extension (ex: .jpg, .mp4)' });
+      }
+      
+      if (sanitizedCustomName.includes('..') || sanitizedCustomName.includes('/') || sanitizedCustomName.includes('\\')) {
+        if (req.file) fs.unlinkSync(req.file.path);
+        return res.status(400).json({ error: 'Nom de fichier invalide' });
+      }
+      
+      finalFilename = sanitizedCustomName;
+    }
+    
     const finalPath = path.join(__dirname, 'media', category);
     if (!fs.existsSync(finalPath)) {
       fs.mkdirSync(finalPath, { recursive: true });
     }
     
-    const newFilePath = path.join(finalPath, req.file.filename);
+    const newFilePath = path.join(finalPath, finalFilename);
+    
+    if (fs.existsSync(newFilePath)) {
+      if (req.file) fs.unlinkSync(req.file.path);
+      return res.status(400).json({ error: `Le fichier "${finalFilename}" existe déjà dans ${category}/` });
+    }
+    
     fs.renameSync(req.file.path, newFilePath);
     
-    await saveMediaConfig(req.file.filename, category, price);
-    res.json({ success: true, filename: req.file.filename, category, price });
+    await saveMediaConfig(finalFilename, category, price);
+    res.json({ success: true, filename: finalFilename, category, price });
   } catch (error) {
     console.error('Error uploading media:', error);
     if (req.file && fs.existsSync(req.file.path)) {
