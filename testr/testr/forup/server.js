@@ -372,7 +372,7 @@ app.post('/api/send-mass-dm', requireAuth, tempUpload.fields([
   { name: 'invoiceContentFile', maxCount: 1 }
 ]), async (req, res) => {
   try {
-    const { userIds, message, messageType } = req.body;
+    const { userIds, message, messageType, includeInvoice, invoiceTitle, invoiceDescription, invoicePrice, invoiceContentCaption } = req.body;
     const parsedUserIds = JSON.parse(userIds);
     
     const { sendMassDM } = require('./index');
@@ -382,7 +382,32 @@ app.post('/api/send-mass-dm', requireAuth, tempUpload.fields([
       mediaFilePath = req.files.mediaFile[0].path;
     }
     
-    const result = await sendMassDM(parsedUserIds, message, messageType, mediaFilePath);
+    let invoiceData = null;
+    if (includeInvoice === 'true' && req.files && req.files.invoiceContentFile) {
+      const invoiceFile = req.files.invoiceContentFile[0];
+      const mediaDir = path.join(__dirname, 'media', 'pay');
+      
+      if (!fs.existsSync(mediaDir)) {
+        fs.mkdirSync(mediaDir, { recursive: true });
+      }
+      
+      const timestamp = Date.now();
+      const sanitizedFilename = invoiceFile.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
+      const finalFilename = `${timestamp}_${sanitizedFilename}`;
+      const finalPath = path.join(mediaDir, finalFilename);
+      
+      fs.renameSync(invoiceFile.path, finalPath);
+      
+      invoiceData = {
+        file: `pay/${finalFilename}`,
+        title: invoiceTitle,
+        description: invoiceDescription,
+        price: parseInt(invoicePrice),
+        caption: invoiceContentCaption
+      };
+    }
+    
+    const result = await sendMassDM(parsedUserIds, message, messageType, mediaFilePath, invoiceData);
     
     if (req.files && req.files.mediaFile && fs.existsSync(req.files.mediaFile[0].path)) {
       fs.unlinkSync(req.files.mediaFile[0].path);

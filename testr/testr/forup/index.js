@@ -780,7 +780,7 @@ async function sendPinnedMessageToAll(messageText) {
   }
 }
 
-async function sendMassDM(userIds, messageText, messageType, mediaFilePath) {
+async function sendMassDM(userIds, messageText, messageType, mediaFilePath, invoiceData = null) {
   if (!botReady || !client) {
     throw new Error('Userbot not ready');
   }
@@ -818,6 +818,18 @@ async function sendMassDM(userIds, messageText, messageType, mediaFilePath) {
           file: mediaFilePath,
           message: messageText || ''
         });
+      }
+      
+      if (invoiceData) {
+        const token = await createPaymentToken(userId, invoiceData.file, invoiceData.price);
+        const PAYMENT_BOT_USERNAME = process.env.TELEGRAM_PAYMENT_BOT_USERNAME || 'YourPaymentBot';
+        const paymentUrl = `https://t.me/${PAYMENT_BOT_USERNAME}?start=pay_${token}`;
+        
+        const invoiceMessage = `💰 ${invoiceData.title || 'Contenu Premium'} (${invoiceData.price} ⭐)\n\n` +
+                               `${invoiceData.description || ''}\n\n` +
+                               `👉 Clique sur ce lien pour payer :\n${paymentUrl}`;
+        
+        await client.sendMessage(entity, { message: invoiceMessage });
       }
       
       successCount++;
