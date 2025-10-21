@@ -548,10 +548,10 @@ async function handleMediaAction(message, action) {
       const paymentUrl = `https://t.me/${PAYMENT_BOT_USERNAME}?start=pay_${token}`;
       
       await message.reply({ 
-        message: `💰 **Contenu Premium** (${priceStars} ⭐)\n\n` +
+        message: `💰 Contenu Premium (${priceStars} ⭐)\n\n` +
                  `🔒 Paiement sécurisé via Telegram Stars\n\n` +
-                 `👉 **CLIQUE ICI POUR PAYER :**\n` +
-                 `${paymentUrl}\n\n` +
+                 `👉 Clique sur ce lien pour payer :\n` +
+                 paymentUrl + `\n\n` +
                  `Une fois le paiement effectué, le contenu te sera envoyé instantanément ! 💕`
       });
       return;
