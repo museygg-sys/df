@@ -764,6 +764,41 @@ async function sendPinnedMessageToAll(messageText) {
   }
 }
 
+async function sendMassDM(userIds, messageText, messageType, mediaFilePath) {
+  if (!botReady || !client) {
+    throw new Error('Userbot not ready');
+  }
+  
+  let successCount = 0;
+  let failCount = 0;
+  
+  for (const userId of userIds) {
+    try {
+      if (messageType === 'text') {
+        await client.sendMessage(userId, { message: messageText });
+      } else if (messageType === 'photo' && mediaFilePath) {
+        await client.sendMessage(userId, { 
+          file: mediaFilePath,
+          message: messageText || ''
+        });
+      } else if (messageType === 'video' && mediaFilePath) {
+        await client.sendMessage(userId, { 
+          file: mediaFilePath,
+          message: messageText || ''
+        });
+      }
+      
+      successCount++;
+      await new Promise(resolve => setTimeout(resolve, 500));
+    } catch (error) {
+      console.error(`Failed to send mass DM to ${userId}:`, error);
+      failCount++;
+    }
+  }
+  
+  return { successCount, failCount };
+}
+
 async function startBot() {
   try {
     await connectDB();
@@ -783,4 +818,4 @@ async function startBot() {
   }
 }
 
-module.exports = { startBot, sendPinnedMessageToAll };
+module.exports = { startBot, sendPinnedMessageToAll, sendMassDM };

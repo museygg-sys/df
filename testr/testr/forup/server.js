@@ -372,77 +372,32 @@ app.post('/api/send-mass-dm', requireAuth, tempUpload.fields([
   { name: 'invoiceContentFile', maxCount: 1 }
 ]), async (req, res) => {
   try {
-    return res.status(503).json({ 
-      error: 'Mass DM is temporarily disabled in userbot mode. Use the pinned message feature instead.' 
-    });
-    
-    const { userIds, message, messageType, includeInvoice, invoiceTitle, invoiceDescription, invoicePrice, invoiceContentCaption } = req.body;
+    const { userIds, message, messageType } = req.body;
     const parsedUserIds = JSON.parse(userIds);
     
-    let successCount = 0;
-    let failCount = 0;
+    const { sendMassDM } = require('./index');
     
-    const invoiceStoragePath = path.join(__dirname, 'invoice_content');
-    if (!fs.existsSync(invoiceStoragePath)) {
-      fs.mkdirSync(invoiceStoragePath, { recursive: true });
+    let mediaFilePath = null;
+    if (req.files && req.files.mediaFile) {
+      mediaFilePath = req.files.mediaFile[0].path;
     }
     
-    let invoiceContentPath = null;
-    if (includeInvoice === 'true' && req.files && req.files.invoiceContentFile) {
-      const invoiceFile = req.files.invoiceContentFile[0];
-      const uniqueId = Date.now() + '-' + Math.random().toString(36).substr(2, 9);
-      const extension = path.extname(invoiceFile.originalname);
-      const savedFileName = `${uniqueId}${extension}`;
-      invoiceContentPath = path.join(invoiceStoragePath, savedFileName);
-      fs.renameSync(invoiceFile.path, invoiceContentPath);
+    const result = await sendMassDM(parsedUserIds, message, messageType, mediaFilePath);
+    
+    if (req.files && req.files.mediaFile && fs.existsSync(req.files.mediaFile[0].path)) {
+      fs.unlinkSync(req.files.mediaFile[0].path);
     }
     
-    for (const userId of parsedUserIds) {
-      try {
-        if (messageType === 'text') {
-          await bot.telegram.sendMessage(userId, message);
-        } else if (messageType === 'photo' && req.files && req.files.mediaFile) {
-          await bot.telegram.sendPhoto(userId, { source: req.files.mediaFile[0].path }, { caption: message || '' });
-        } else if (messageType === 'video' && req.files && req.files.mediaFile) {
-          await bot.telegram.sendVideo(userId, { source: req.files.mediaFile[0].path }, { caption: message || '' });
-        }
-        
-        if (includeInvoice === 'true' && invoiceContentPath) {
-          const priceStars = parseInt(invoicePrice) || 50;
-          const invoiceData = {
-            title: invoiceTitle || 'Contenu Premium',
-            description: invoiceDescription || 'Achetez ce contenu exclusif',
-            payload: JSON.stringify({ 
-              userId: userId,
-              massInvoice: true,
-              contentFile: path.basename(invoiceContentPath),
-              contentCaption: invoiceContentCaption || '🎉 Voici votre contenu premium!',
-              price: priceStars
-            }),
-            provider_token: '',
-            currency: 'XTR',
-            prices: [{ label: invoiceTitle || 'Contenu Premium', amount: priceStars }]
-          };
-          
-          await bot.telegram.sendInvoice(userId, invoiceData);
-        }
-        
-        successCount++;
-      } catch (error) {
-        console.error(`Failed to send message to ${userId}:`, error);
-        failCount++;
-      }
-    }
-    
-    if (req.files) {
-      if (req.files.mediaFile && fs.existsSync(req.files.mediaFile[0].path)) {
-        fs.unlinkSync(req.files.mediaFile[0].path);
-      }
-    }
-    
-    res.json({ success: true, successCount, failCount });
+    res.json({ 
+      success: true, 
+      successCount: result.successCount, 
+      failCount: result.failCount 
+    });
   } catch (error) {
     console.error('Error sending mass DM:', error);
+    if (req.files && req.files.mediaFile && fs.existsSync(req.files.mediaFile[0].path)) {
+      fs.unlinkSync(req.files.mediaFile[0].path);
+    }
     res.status(500).json({ error: 'Failed to send mass DM' });
   }
 });
