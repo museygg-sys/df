@@ -446,7 +446,7 @@ function getValidFiles() {
   return validFiles;
 }
 
-async function handleMediaAction(message, action) {
+async function handleMediaAction(message, action, shouldReply = false) {
   try {
     const userId = message.peerId.userId ? message.peerId.userId.toString() : message.senderId.toString();
     const mediaDir = path.join(__dirname, 'media');
@@ -464,7 +464,12 @@ async function handleMediaAction(message, action) {
     requestedPath = path.normalize(requestedPath);
     
     if (requestedPath.includes('..') || path.isAbsolute(requestedPath)) {
-      await message.reply({ message: '❌ Invalid file path.' });
+      const errorMsg = '❌ Invalid file path.';
+      if (shouldReply) {
+        await message.reply({ message: errorMsg });
+      } else {
+        await client.sendMessage(message.chatId, { message: errorMsg });
+      }
       return;
     }
     
@@ -475,14 +480,24 @@ async function handleMediaAction(message, action) {
     const relativePath = path.relative(resolvedMediaDir, resolvedPath);
     
     if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
-      await message.reply({ message: '❌ Access denied: file outside media directory.' });
+      const errorMsg = '❌ Access denied: file outside media directory.';
+      if (shouldReply) {
+        await message.reply({ message: errorMsg });
+      } else {
+        await client.sendMessage(message.chatId, { message: errorMsg });
+      }
       return;
     }
     
     const normalizedRelativePath = relativePath.split(path.sep).join('/');
     
     if (!normalizedRelativePath.startsWith('free/') && !normalizedRelativePath.startsWith('pay/')) {
-      await message.reply({ message: '❌ Access denied: file must be in free/ or pay/ directory.' });
+      const errorMsg = '❌ Access denied: file must be in free/ or pay/ directory.';
+      if (shouldReply) {
+        await message.reply({ message: errorMsg });
+      } else {
+        await client.sendMessage(message.chatId, { message: errorMsg });
+      }
       return;
     }
     
@@ -501,7 +516,12 @@ async function handleMediaAction(message, action) {
       finalNormalizedPath = requestedPath;
       
       if (!fs.existsSync(finalFilePath)) {
-        await message.reply({ message: `❌ File not found: ${randomFile}` });
+        const errorMsg = `❌ File not found: ${randomFile}`;
+        if (shouldReply) {
+          await message.reply({ message: errorMsg });
+        } else {
+          await client.sendMessage(message.chatId, { message: errorMsg });
+        }
         return;
       }
       
@@ -519,10 +539,17 @@ async function handleMediaAction(message, action) {
       
       if (fs.existsSync(previewPath)) {
         try {
-          await message.reply({
-            file: previewPath,
-            message: '👀 Aperçu du contenu exclusif...'
-          });
+          if (shouldReply) {
+            await message.reply({
+              file: previewPath,
+              message: '👀 Aperçu du contenu exclusif...'
+            });
+          } else {
+            await client.sendMessage(message.chatId, {
+              file: previewPath,
+              message: '👀 Aperçu du contenu exclusif...'
+            });
+          }
         } catch (error) {
           console.error('Error sending preview:', error);
         }
@@ -547,23 +574,39 @@ async function handleMediaAction(message, action) {
       
       const paymentUrl = `https://t.me/${PAYMENT_BOT_USERNAME}?start=pay_${token}`;
       
-      await message.reply({ 
-        message: `💰 Contenu Premium (${priceStars} ⭐)\n\n` +
-                 `🔒 Paiement sécurisé via Telegram Stars\n\n` +
-                 `👉 Clique sur ce lien pour payer :\n` +
-                 paymentUrl + `\n\n` +
-                 `Une fois le paiement effectué, le contenu te sera envoyé instantanément ! 💕`
-      });
+      const paymentMessage = `💰 Contenu Premium (${priceStars} ⭐)\n\n` +
+                             `🔒 Paiement sécurisé via Telegram Stars\n\n` +
+                             `👉 Clique sur ce lien pour payer :\n` +
+                             paymentUrl + `\n\n` +
+                             `Une fois le paiement effectué, le contenu te sera envoyé instantanément ! 💕`;
+      
+      if (shouldReply) {
+        await message.reply({ message: paymentMessage });
+      } else {
+        await client.sendMessage(message.chatId, { message: paymentMessage });
+      }
       return;
     }
     
-    await message.reply({
-      file: finalFilePath,
-      message: action.caption || ''
-    });
+    if (shouldReply) {
+      await message.reply({
+        file: finalFilePath,
+        message: action.caption || ''
+      });
+    } else {
+      await client.sendMessage(message.chatId, {
+        file: finalFilePath,
+        message: action.caption || ''
+      });
+    }
   } catch (error) {
     console.error('Error handling media action:', error);
-    await message.reply({ message: '❌ Error processing media request.' });
+    const errorMsg = '❌ Error processing media request.';
+    if (shouldReply) {
+      await message.reply({ message: errorMsg });
+    } else {
+      await client.sendMessage(message.chatId, { message: errorMsg });
+    }
   }
 }
 
@@ -698,29 +741,43 @@ async function initializeUserbot() {
           console.log('Could not send typing indicator:', typingError.message);
         }
         
+        const shouldReply = Math.random() < 0.3;
+        
         if (validated.type === 'text_only') {
-          await message.reply({ message: validated.text });
+          if (shouldReply) {
+            await message.reply({ message: validated.text });
+          } else {
+            await client.sendMessage(message.chatId, { message: validated.text });
+          }
           await saveMessage(userId, aiResponse, 'ai');
         } 
         else if (validated.type === 'action_only') {
-          await handleMediaAction(message, validated.action);
+          await handleMediaAction(message, validated.action, shouldReply);
           await saveMessage(userId, aiResponse, 'ai');
         } 
         else if (validated.type === 'text_and_action') {
           if (validated.textBefore) {
-            await message.reply({ message: validated.textBefore });
+            if (shouldReply) {
+              await message.reply({ message: validated.textBefore });
+            } else {
+              await client.sendMessage(message.chatId, { message: validated.textBefore });
+            }
           }
           
-          await handleMediaAction(message, validated.action);
+          await handleMediaAction(message, validated.action, shouldReply);
           
           if (validated.textAfter) {
-            await message.reply({ message: validated.textAfter });
+            await client.sendMessage(message.chatId, { message: validated.textAfter });
           }
           
           await saveMessage(userId, aiResponse, 'ai');
         }
         else {
-          await message.reply({ message: aiResponse });
+          if (shouldReply) {
+            await message.reply({ message: aiResponse });
+          } else {
+            await client.sendMessage(message.chatId, { message: aiResponse });
+          }
           await saveMessage(userId, aiResponse, 'ai');
         }
         
