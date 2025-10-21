@@ -744,9 +744,10 @@ async function sendPinnedMessageToAll(messageText) {
     
     for (const user of users) {
       try {
-        await client.sendMessage(user.userId, { message: messageText });
+        const entity = await client.getEntity(user.userId);
+        await client.sendMessage(entity, { message: messageText });
         successCount++;
-        await new Promise(resolve => setTimeout(resolve, 500));
+        await new Promise(resolve => setTimeout(resolve, 1000));
       } catch (error) {
         console.error(`Failed to send message to ${user.userId}:`, error);
         failCount++;
@@ -774,22 +775,24 @@ async function sendMassDM(userIds, messageText, messageType, mediaFilePath) {
   
   for (const userId of userIds) {
     try {
+      const entity = await client.getEntity(userId);
+      
       if (messageType === 'text') {
-        await client.sendMessage(userId, { message: messageText });
+        await client.sendMessage(entity, { message: messageText });
       } else if (messageType === 'photo' && mediaFilePath) {
-        await client.sendMessage(userId, { 
+        await client.sendMessage(entity, { 
           file: mediaFilePath,
           message: messageText || ''
         });
       } else if (messageType === 'video' && mediaFilePath) {
-        await client.sendMessage(userId, { 
+        await client.sendMessage(entity, { 
           file: mediaFilePath,
           message: messageText || ''
         });
       }
       
       successCount++;
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await new Promise(resolve => setTimeout(resolve, 1000));
     } catch (error) {
       console.error(`Failed to send mass DM to ${userId}:`, error);
       failCount++;
