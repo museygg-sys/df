@@ -40,6 +40,7 @@ Preferred communication style: Simple, everyday language.
 - **Timezone-aware responses**: Bot adapts behavior based on configurable GMT offset (default: GMT+1 for Paris)
 - **Time-since-last-message tracking**: Bot adjusts responses naturally based on conversation gaps (minutes/hours/days)
 - **Strict file validation**: Auto-replacement system prevents "file not found" errors by validating AI-suggested filenames
+- **Realistic typing indicator**: Shows "typing..." animation (1-3 seconds) before each response for natural conversation flow
 
 **Design Decision**: The 20-message limit balances context quality with API payload size and cost. The dual-format response system (text vs JSON commands) allows the AI to both converse naturally and trigger programmatic actions like media delivery. Time awareness ensures realistic behavior (e.g., not saying "Bonne nuit" at 8am Paris time). Optimized prompt structure enforces short, natural responses like real SMS conversations.
 
