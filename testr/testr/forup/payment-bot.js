@@ -69,6 +69,12 @@ async function processPayment(ctx, paymentData) {
   const title = paymentData.title || 'Contenu Premium';
   const description = paymentData.description || 'Accédez à ce contenu exclusif';
   
+  await ctx.reply(
+    `💰 Prêt à acheter le contenu premium !\n\n` +
+    `Prix : ${priceStars} ⭐ Stars\n\n` +
+    `👇 Clique sur le bouton "Pay" en bas de la facture pour payer avec Telegram Stars`
+  );
+  
   const invoiceData = {
     title: title,
     description: description,
