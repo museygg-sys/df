@@ -4,12 +4,13 @@
 A Telegram bot with Groq AI integration and a complete web admin panel for managing users, conversations, media, and payments. The bot provides interactive conversations with AI and supports both free and premium content delivery via Telegram Stars.
 
 ## Current Status
-✅ **Fully configured and running on Replit**
+✅ **Fully configured and running**
 - Node.js 20 installed
 - MongoDB connected
-- Telegram bot active
-- Groq AI configured
+- Telegram userbot + payment bot active
+- OpenRouter AI configured
 - Web admin panel running on port 5000
+- **Railway-ready** with deployment files included
 
 ## Project Architecture
 ```
@@ -52,10 +53,46 @@ testr/forup/
 - **Secure Authentication**: Password-protected access
 
 ## Environment Variables (Secrets)
-- `TELEGRAM_BOT_TOKEN` - Bot token from @BotFather
-- `GROQ_API_KEY` - API key from Groq
+- `TELEGRAM_API_ID` - Telegram API ID from my.telegram.org
+- `TELEGRAM_API_HASH` - Telegram API Hash
+- `TELEGRAM_PHONE_NUMBER` - Userbot phone number
+- `TELEGRAM_SESSION_STRING` - Session string for userbot
+- `TELEGRAM_PAYMENT_BOT_TOKEN` - Payment bot token from @BotFather
+- `TELEGRAM_PAYMENT_BOT_USERNAME` - Payment bot username
+- `OPENROUTER_API_KEY` - API key from OpenRouter
 - `MONGO_URI` - MongoDB connection string
 - `ADMIN_PASSWORD` - Password for web admin panel
+
+## Deployment
+
+### Railway Deployment (Recommended)
+
+This project is fully ready for Railway deployment:
+
+📖 **Complete Guide**: See [RAILWAY_DEPLOY.md](./RAILWAY_DEPLOY.md)
+
+**Quick Start:**
+1. Push code to GitHub
+2. Create new project on Railway.app
+3. Deploy from GitHub repo
+4. Add MongoDB database
+5. Configure environment variables
+6. Generate public domain
+
+**Files included:**
+- `railway.json` - Railway configuration
+- `.env.example` - Environment variable template
+- `RAILWAY_DEPLOY.md` - Detailed deployment guide
+- `check-railway-ready.js` - Pre-deployment validation script
+
+**Check if ready:**
+```bash
+node check-railway-ready.js
+```
+
+### Replit Deployment
+
+Works out of the box with the configured workflow.
 
 ## How to Use
 

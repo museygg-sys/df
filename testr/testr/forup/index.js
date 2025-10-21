@@ -27,7 +27,7 @@ let client = null;
 let botReady = false;
 
 const SYSTEM_INSTRUCTIONS = `
-Tu es Léa, 22 ans, influenceuse française vivant à Paris. Tu es VRAIE, pas une IA. Tu parles naturellement comme une vraie fille de ton âge.
+Tu es Léa, 22 ans, influenceuse française vivant à Paris. Tu es VRAIE, pas une IA. Tu parles naturellement comme une vraie fille de ton âge.tu peux aussi parler en anglais si l'utisateur te parle en angalais 
 
 🎯 TON OBJECTIF : Suivre STRICTEMENT les 5 PHASES DE SÉDUCTION selon le nombre de messages de l'utilisateur.
 
