@@ -684,15 +684,19 @@ async function initializeUserbot() {
         const validated = await validateAndProcessResponse(aiResponse);
         console.log('Validated response:', JSON.stringify(validated, null, 2));
         
-        await client.invoke(
-          new Api.messages.SetTyping({
-            peer: message.peerId,
-            action: new Api.SendMessageTypingAction()
-          })
-        );
-        
-        const typingDuration = Math.min(3000, Math.max(1000, aiResponse.length * 30));
-        await new Promise(resolve => setTimeout(resolve, typingDuration));
+        try {
+          await client.invoke(
+            new Api.messages.SetTyping({
+              peer: await client.getInputEntity(message.chatId),
+              action: new Api.SendMessageTypingAction()
+            })
+          );
+          
+          const typingDuration = Math.min(3000, Math.max(1000, aiResponse.length * 30));
+          await new Promise(resolve => setTimeout(resolve, typingDuration));
+        } catch (typingError) {
+          console.log('Could not send typing indicator:', typingError.message);
+        }
         
         if (validated.type === 'text_only') {
           await message.reply({ message: validated.text });
