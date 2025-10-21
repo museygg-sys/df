@@ -78,12 +78,7 @@ async function processPayment(ctx, paymentData) {
   const invoiceData = {
     title: title,
     description: description,
-    payload: JSON.stringify({
-      token: paymentData.token,
-      userId: ctx.from.id.toString(),
-      file: paymentData.file,
-      price: priceStars
-    }),
+    payload: paymentData.token,
     provider_token: '',
     currency: 'XTR',
     prices: [{ label: title, amount: priceStars }]
@@ -95,19 +90,19 @@ async function processPayment(ctx, paymentData) {
 // Gestion des pre-checkout queries
 bot.on('pre_checkout_query', async (ctx) => {
   try {
-    const payloadData = JSON.parse(ctx.preCheckoutQuery.invoice_payload);
+    const token = ctx.preCheckoutQuery.invoice_payload;
     
-    const mediaDir = path.join(__dirname, 'media');
-    const filePath = path.join(mediaDir, payloadData.file);
-    
-    if (!fs.existsSync(filePath)) {
-      await ctx.answerPreCheckoutQuery(false, 'Le fichier demandé n\'existe plus.');
+    const paymentData = await getPaymentRequest(token);
+    if (!paymentData) {
+      await ctx.answerPreCheckoutQuery(false, 'Token de paiement expiré.');
       return;
     }
     
-    const paymentData = await getPaymentRequest(payloadData.token);
-    if (!paymentData) {
-      await ctx.answerPreCheckoutQuery(false, 'Token de paiement expiré.');
+    const mediaDir = path.join(__dirname, 'media');
+    const filePath = path.join(mediaDir, paymentData.file);
+    
+    if (!fs.existsSync(filePath)) {
+      await ctx.answerPreCheckoutQuery(false, 'Le fichier demandé n\'existe plus.');
       return;
     }
     
@@ -122,20 +117,26 @@ bot.on('pre_checkout_query', async (ctx) => {
 bot.on('successful_payment', async (ctx) => {
   try {
     const payment = ctx.message.successful_payment;
-    const payloadData = JSON.parse(payment.invoice_payload);
+    const token = payment.invoice_payload;
+    
+    const paymentData = await getPaymentRequest(token);
+    if (!paymentData) {
+      await ctx.reply('❌ Token de paiement expiré. Contactez le support.');
+      return;
+    }
     
     console.log(`✅ Paiement reçu : ${payment.total_amount} ⭐ de ${ctx.from.id}`);
     
     // Enregistrer le paiement dans la DB (marque automatiquement l'utilisateur comme acheteur)
     await savePayment(
-      payloadData.userId,
-      payloadData.file,
+      paymentData.userId,
+      paymentData.file,
       payment.total_amount
     );
     
     // Envoyer le contenu
     const mediaDir = path.join(__dirname, 'media');
-    const filePath = path.join(mediaDir, payloadData.file);
+    const filePath = path.join(mediaDir, paymentData.file);
     
     if (!fs.existsSync(filePath)) {
       await ctx.reply('❌ Le contenu n\'est plus disponible. Contactez le support pour un remboursement.');
@@ -166,9 +167,9 @@ bot.on('successful_payment', async (ctx) => {
     }
     
     // Nettoyer le token
-    await deletePaymentRequest(payloadData.token);
+    await deletePaymentRequest(token);
     
-    console.log(`📦 Contenu envoyé à ${ctx.from.id} : ${payloadData.file}`);
+    console.log(`📦 Contenu envoyé à ${ctx.from.id} : ${paymentData.file}`);
   } catch (error) {
     console.error('Error processing successful payment:', error);
     await ctx.reply('❌ Une erreur est survenue. Votre paiement a été reçu, contactez le support.');
