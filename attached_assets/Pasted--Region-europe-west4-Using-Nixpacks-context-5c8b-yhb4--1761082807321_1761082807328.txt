@@ -1,0 +1,176 @@
+ 
+[Region: europe-west4]
+==============
+Using Nixpacks
+==============
+
+context: 5c8b-yhb4
+╔════════ Nixpacks v1.38.0 ═══════╗
+║ setup      │ nodejs_18, npm-9_x ║
+║─────────────────────────────────║
+║ install    │ npm ci             ║
+║─────────────────────────────────║
+║ build      │ npm install        ║
+║─────────────────────────────────║
+║ start      │ npm start          ║
+╚═════════════════════════════════╝
+
+internal
+load build definition from Dockerfile
+0ms
+
+internal
+load metadata for ghcr.io/railwayapp/nixpacks:ubuntu-1745885067
+160ms
+
+internal
+load .dockerignore
+0ms
+
+internal
+load build context
+0ms
+
+stage-0
+COPY .nixpacks/nixpkgs-ffeebf0acf3ae8b29f8c7049cd911b9636efd7e7.nix .nixpacks/nixpkgs-ffeebf0acf3ae8b29f8c7049cd911b9636efd7e7.nix
+410ms
+
+stage-0
+RUN nix-env -if .nixpacks/nixpkgs-ffeebf0acf3ae8b29f8c7049cd911b9636efd7e7.nix && nix-collect-garbage -d
+44s
+61 store paths deleted, 559.40 MiB freed
+
+stage-0
+COPY . /app/.
+138ms
+
+stage-0
+RUN npm ci
+2s
+npm warn config production Use `--omit=dev` instead.
+npm error code EUSAGE
+npm error
+npm error `npm ci` can only install packages when your package.json and package-lock.json or npm-shrinkwrap.json are in sync. Please update your lock file with `npm install` before continuing.
+
+npm error
+npm error Missing: telegram@2.26.22 from lock file
+
+npm error Missing: @cryptography/aes@0.1.1 from lock file
+
+npm error Missing: async-mutex@0.3.2 from lock file
+
+npm error Missing: big-integer@1.6.52 from lock file
+
+npm error Missing: buffer@6.0.3 from lock file
+
+npm error Missing: bufferutil@4.0.9 from lock file
+
+npm error Missing: htmlparser2@6.1.0 from lock file
+
+npm error Missing: mime@3.0.0 from lock file
+
+npm error Missing: node-localstorage@2.2.1 from lock file
+
+npm error Missing: pako@2.1.0 from lock file
+
+npm error Missing: path-browserify@1.0.1 from lock file
+
+npm error Missing: real-cancellable-promise@1.2.3 from lock file
+
+npm error Missing: socks@2.8.7 from lock file
+
+npm error Missing: store2@2.14.4 from lock file
+
+npm error Missing: ts-custom-error@3.3.1 from lock file
+
+npm error Missing: utf-8-validate@5.0.10 from lock file
+
+npm error Missing: websocket@1.0.35 from lock file
+
+npm error Missing: tslib@2.8.1 from lock file
+
+npm error Missing: base64-js@1.5.1 from lock file
+
+npm error Missing: ieee754@1.2.1 from lock file
+
+npm error Missing: node-gyp-build@4.8.4 from lock file
+
+npm error Missing: domelementtype@2.3.0 from lock file
+
+npm error Missing: domhandler@4.3.1 from lock file
+
+npm error Missing: domutils@2.8.0 from lock file
+
+npm error Missing: entities@2.2.0 from lock file
+
+npm error Missing: dom-serializer@1.4.1 from lock file
+
+npm error Missing: write-file-atomic@1.3.4 from lock file
+
+npm error Missing: ip-address@10.0.1 from lock file
+
+npm error Missing: smart-buffer@4.2.0 from lock file
+
+npm error Missing: debug@2.6.9 from lock file
+
+npm error Missing: es5-ext@0.10.64 from lock file
+
+npm error Missing: typedarray-to-buffer@3.1.5 from lock file
+
+npm error Missing: yaeti@0.0.6 from lock file
+
+npm error Missing: es6-iterator@2.0.3 from lock file
+
+npm error Missing: es6-symbol@3.1.4 from lock file
+
+npm error Missing: esniff@2.0.1 from lock file
+
+npm error Missing: next-tick@1.1.0 from lock file
+
+npm error Missing: d@1.0.2 from lock file
+
+npm error Missing: type@2.7.3 from lock file
+
+npm error Missing: ext@1.7.0 from lock file
+
+npm error Missing: event-emitter@0.3.5 from lock file
+
+npm error Missing: is-typedarray@1.0.0 from lock file
+
+npm error Missing: graceful-fs@4.2.11 from lock file
+
+npm error Missing: imurmurhash@0.1.4 from lock file
+
+npm error Missing: slide@1.1.6 from lock file
+
+npm error Missing: ms@2.0.0 from lock file
+
+npm error
+npm error Clean install a project
+npm error
+npm error Usage:
+npm error npm ci
+npm error
+npm error Options:
+npm error [--install-strategy <hoisted|nested|shallow|linked>] [--legacy-bundling]
+npm error [--global-style] [--omit <dev|optional|peer> [--omit <dev|optional|peer> ...]]
+npm error [--include <prod|dev|optional|peer> [--include <prod|dev|optional|peer> ...]]
+npm error [--strict-peer-deps] [--foreground-scripts] [--ignore-scripts] [--no-audit]
+npm error [--no-bin-links] [--no-fund] [--dry-run]
+npm error [-w|--workspace <workspace-name> [-w|--workspace <workspace-name> ...]]
+npm error [-ws|--workspaces] [--include-workspace-root] [--install-links]
+npm error
+npm error aliases: clean-install, ic, install-clean, isntall-clean
+npm error
+npm error Run "npm help ci" for more info
+npm error A complete log of this run can be found in: /root/.npm/_logs/2025-10-21T21_36_27_547Z-debug-0.log
+Dockerfile:20
+-------------------
+18 |     ENV NIXPACKS_PATH=/app/node_modules/.bin:$NIXPACKS_PATH
+19 |     COPY . /app/.
+20 | >>> RUN --mount=type=cache,id=s/414c9fdf-ed18-450e-b35f-2dd3187e117f-/root/npm,target=/root/.npm npm ci
+21 |
+22 |     # build phase
+-------------------
+ERROR: failed to build: failed to solve: process "/bin/bash -ol pipefail -c npm ci" did not complete successfully: exit code: 1
+Error: Docker build failed
