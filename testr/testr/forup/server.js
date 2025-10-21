@@ -28,24 +28,12 @@ const ALLOWED_CATEGORIES = ['free', 'pay'];
 
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
-    const category = req.body.category || 'free';
+    const tempUploadPath = path.join(__dirname, 'media', 'temp');
     
-    if (!ALLOWED_CATEGORIES.includes(category)) {
-      return cb(new Error('Invalid category'));
+    if (!fs.existsSync(tempUploadPath)) {
+      fs.mkdirSync(tempUploadPath, { recursive: true });
     }
-    
-    const uploadPath = path.join(__dirname, 'media', category);
-    const resolvedUploadPath = path.resolve(uploadPath);
-    const resolvedMediaDir = path.resolve(__dirname, 'media');
-    
-    if (!resolvedUploadPath.startsWith(resolvedMediaDir)) {
-      return cb(new Error('Invalid upload path'));
-    }
-    
-    if (!fs.existsSync(uploadPath)) {
-      fs.mkdirSync(uploadPath, { recursive: true });
-    }
-    cb(null, uploadPath);
+    cb(null, tempUploadPath);
   },
   filename: function (req, file, cb) {
     const sanitizedFilename = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
@@ -236,6 +224,7 @@ app.post('/api/upload-media', requireAuth, upload.single('file'), async (req, re
     const price = req.body.price ? parseInt(req.body.price) : null;
     
     if (!ALLOWED_CATEGORIES.includes(category)) {
+      if (req.file) fs.unlinkSync(req.file.path);
       return res.status(400).json({ error: 'Invalid category' });
     }
     
@@ -243,10 +232,21 @@ app.post('/api/upload-media', requireAuth, upload.single('file'), async (req, re
       return res.status(400).json({ error: 'No file uploaded' });
     }
     
+    const finalPath = path.join(__dirname, 'media', category);
+    if (!fs.existsSync(finalPath)) {
+      fs.mkdirSync(finalPath, { recursive: true });
+    }
+    
+    const newFilePath = path.join(finalPath, req.file.filename);
+    fs.renameSync(req.file.path, newFilePath);
+    
     await saveMediaConfig(req.file.filename, category, price);
     res.json({ success: true, filename: req.file.filename, category, price });
   } catch (error) {
     console.error('Error uploading media:', error);
+    if (req.file && fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
     res.status(500).json({ error: 'Failed to upload media' });
   }
 });
