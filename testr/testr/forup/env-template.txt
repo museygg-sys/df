@@ -41,7 +41,7 @@ GROQ_API_KEY=REMPLACER_PAR_TON_GROQ_KEY
 # ============================================
 # ADMIN PANEL
 # ============================================
-ADMIN_PASSWORD=REMPLACER_PAR_TON_MOT_DE_PASSE
+ADMIN_PASSWORD=12345
 
 # ============================================
 # NOTE IMPORTANTE
