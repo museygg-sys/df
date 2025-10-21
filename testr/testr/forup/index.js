@@ -742,9 +742,24 @@ async function sendPinnedMessageToAll(messageText) {
     let successCount = 0;
     let failCount = 0;
     
+    const dialogs = await client.getDialogs();
+    const dialogMap = new Map();
+    for (const dialog of dialogs) {
+      if (dialog.entity && dialog.entity.id) {
+        dialogMap.set(dialog.entity.id.toString(), dialog.entity);
+      }
+    }
+    
     for (const user of users) {
       try {
-        const entity = await client.getEntity(user.userId);
+        const entity = dialogMap.get(user.userId);
+        
+        if (!entity) {
+          console.log(`No dialog found for user ${user.userId}, skipping...`);
+          failCount++;
+          continue;
+        }
+        
         await client.sendMessage(entity, { message: messageText });
         successCount++;
         await new Promise(resolve => setTimeout(resolve, 1000));
@@ -773,9 +788,23 @@ async function sendMassDM(userIds, messageText, messageType, mediaFilePath) {
   let successCount = 0;
   let failCount = 0;
   
+  const dialogs = await client.getDialogs();
+  const dialogMap = new Map();
+  for (const dialog of dialogs) {
+    if (dialog.entity && dialog.entity.id) {
+      dialogMap.set(dialog.entity.id.toString(), dialog.entity);
+    }
+  }
+  
   for (const userId of userIds) {
     try {
-      const entity = await client.getEntity(userId);
+      const entity = dialogMap.get(userId);
+      
+      if (!entity) {
+        console.log(`No dialog found for user ${userId}, skipping...`);
+        failCount++;
+        continue;
+      }
       
       if (messageType === 'text') {
         await client.sendMessage(entity, { message: messageText });
